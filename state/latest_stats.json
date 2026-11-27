@@ -1,13 +1,13 @@
 {
   "papers_tracked": 449,
-  "ideas_generated": 2,
+  "ideas_generated": 3,
   "last_run_date": "2026-11-27",
   "new_papers_today": 0,
   "crawled_today": 449,
   "with_code_today": 0,
   "lab_affiliated_today": 0,
-  "top_gap": "foundation model x EV charging-load forecasting & grid resilience",
+  "top_gap": "state space model x EV charging-load forecasting & grid resilience",
   "novelty_verdict": "clear",
-  "run_seconds": 5.3,
+  "run_seconds": 4.47,
   "version": "0.1.0"
 }

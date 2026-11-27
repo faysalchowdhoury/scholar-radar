@@ -1,8 +1,8 @@
 {
   "schema": "scholar-radar/plan@1",
   "date": "2026-11-27",
-  "title": "GRIDSENTRY: Attack-Aware Foundation-Model Forecasting with Graph Message Passing for EV Charging Load under False Data Injection",
-  "acronym": "GRIDSENTRY",
+  "title": "AEGIS-ST: Attack-Aware State-Space Forecasting with Graph Message Passing for EV Charging Load under False Data Injection",
+  "acronym": "AEGIS-ST",
   "venues": [
     "IEEE Transactions on Smart Grid",
     "IEEE T-ITS",
@@ -11,16 +11,16 @@
     "IEEE S&P",
     "ACM CCS"
   ],
-  "abstract": "Public charging demand is bursty, spatially coupled through the road network, and increasingly sets the peak on distribution feeders. Operators need multi-horizon forecasts that stay usable when telemetry is missing or manipulated. Recent foundation model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Of the zero new papers we screened, none pairs foundation models with EV charging load. We propose GRIDSENTRY. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with a spatio-temporal graph neural network that propagates information over a learned adjacency between sensors. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.",
+  "abstract": "Public charging demand is bursty, spatially coupled through the road network, and increasingly sets the peak on distribution feeders. Operators need multi-horizon forecasts that stay usable when telemetry is missing or manipulated. Recent state space model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Of the zero new papers we screened, none pairs state space models with EV charging load. We propose AEGIS-ST. It couples a selective state-space (Mamba-style) encoder, which scans long histories in linear time with input-dependent state transitions, with a spatio-temporal graph neural network that propagates information over a learned adjacency between sensors. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Mamba, S4 and PatchTST, and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.",
   "abstract_sections": {
     "background": "Public charging demand is bursty, spatially coupled through the road network, and increasingly sets the peak on distribution feeders. Operators need multi-horizon forecasts that stay usable when telemetry is missing or manipulated.",
-    "gap": "Recent foundation model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Of the zero new papers we screened, none pairs foundation models with EV charging load.",
-    "method": "We propose GRIDSENTRY. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with a spatio-temporal graph neural network that propagates information over a learned adjacency between sensors. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model.",
-    "evaluation": "The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms).",
+    "gap": "Recent state space model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Of the zero new papers we screened, none pairs state space models with EV charging load.",
+    "method": "We propose AEGIS-ST. It couples a selective state-space (Mamba-style) encoder, which scans long histories in linear time with input-dependent state transitions, with a spatio-temporal graph neural network that propagates information over a learned adjacency between sensors. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model.",
+    "evaluation": "The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Mamba, S4 and PatchTST, and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms).",
     "contribution": "If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public."
   },
   "keywords": [
-    "foundation model",
+    "state space model",
     "graph neural network",
     "EV charging load",
     "false data injection",
@@ -28,7 +28,7 @@
     "anomaly detection"
   ],
   "gap": {
-    "architecture": "foundation model",
+    "architecture": "state space model",
     "domain": "EV charging-load forecasting & grid resilience",
     "score": 1.5,
     "arch_papers_today": 0,
@@ -37,7 +37,7 @@
     "intersection_with_threat_model": 0,
     "evidence_ids": []
   },
-  "architecture": "foundation model",
+  "architecture": "state space model",
   "second_architecture": "graph neural network",
   "domain": "EV charging-load forecasting & grid resilience",
   "coupled_domain": "V2X / cyber-physical security",
@@ -55,7 +55,7 @@
   ],
   "pipeline": [
     "Ingest: windowed telemetry (station-level charging demand) + road/feeder graph snapshot $G_t$.",
-    "Temporal encoder: pretrained time-series foundation model with lightweight adapters per node (reuses a model pretrained on billions of time points and adapts it with a few thousand parameters).",
+    "Temporal encoder: selective state-space (Mamba-style) encoder per node (scans long histories in linear time with input-dependent state transitions).",
     "Spatial mixer: spatio-temporal graph neural network (propagates information over a learned adjacency between sensors).",
     "Trust head: residual-consistency scorer $s_\\omega$ comparing each node with its graph neighbours and its own forecast residual.",
     "Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.",
@@ -91,16 +91,20 @@
   ],
   "baselines": [
     {
-      "name": "Chronos",
-      "url": "https://github.com/amazon-science/chronos-forecasting"
+      "name": "Mamba",
+      "url": "https://github.com/state-spaces/mamba"
     },
     {
-      "name": "TimesFM",
-      "url": "https://github.com/google-research/timesfm"
+      "name": "S4",
+      "url": "https://github.com/state-spaces/s4"
     },
     {
-      "name": "Moirai (uni2ts)",
-      "url": "https://github.com/SalesforceAIResearch/uni2ts"
+      "name": "PatchTST",
+      "url": "https://github.com/yuqinie98/PatchTST"
+    },
+    {
+      "name": "iTransformer",
+      "url": "https://github.com/thuml/iTransformer"
     },
     {
       "name": "Graph WaveNet",
@@ -109,10 +113,6 @@
     {
       "name": "DCRNN",
       "url": "https://github.com/liyaguang/DCRNN"
-    },
-    {
-      "name": "PyTorch Geometric",
-      "url": "https://github.com/pyg-team/pytorch_geometric"
     }
   ],
   "metrics": [
@@ -152,7 +152,7 @@
       "adversarial_curriculum": "✓"
     },
     {
-      "variant": "TSFM → Transformer encoder",
+      "variant": "SSM → Transformer encoder",
       "temporal_encoder": "✗",
       "spatial_mixer": "✓",
       "trust_head": "✓",
@@ -161,23 +161,27 @@
   ],
   "novelty": {
     "mode": "live",
-    "query": "foundation model graph neural network EV charging load false data injection robust forecasting anomaly detection",
+    "query": "state space model graph neural network EV charging load false data injection robust forecasting anomaly detection",
     "candidates_considered": 15,
     "closest": [
       {
-        "title": "Replication Data for: BIO-Quantum Energy Brain (BQEB)",
-        "year": "2026",
-        "url": "https://doi.org/10.7910/dvn/vuvted",
+        "title": "AI-Driven Framework for Secure and Efficient Load Management in Multi-Station EV Charging Networks",
+        "year": "2025",
+        "url": "https://doi.org/10.3390/wevj16070370",
         "authors": [
-          "RAKESH KUMAR AGRAWAL"
+          "Md Sabbir Hossen",
+          "Md Tanjil Sarker",
+          "Marran Al Qwaid",
+          "Gobbi Ramasamy",
+          "Ngu Eng Eng"
         ],
-        "doi": "10.7910/dvn/vuvted",
-        "venue": "Harvard Dataverse",
-        "what_it_does": "Master Theme BIO-Quantum Energy Brain (BQEB) A unified intelligent framework for next-generation energy systems integrating AI, bio-inspired adaptation, quantum optimization, and secure autonomous control",
-        "gap": "No stated limitation; method uses multimodal transformer, reinforcement learning, transformer",
-        "our_difference": "adds foundation model, graph neural network, spoofing / sybil; joint TSFM+STGNN forecasting with an online trust head trained against an explicit threat model",
-        "similarity": 0.057,
-        "novelty_distance": 0.943
+        "doi": "10.3390/wevj16070370",
+        "venue": "World Electric Vehicle Journal",
+        "what_it_does": "This research introduces a comprehensive AI-driven framework for secure and efficient load management in multi-station electric vehicle (EV) charging networks, responding to the increasing demand and operational difficu…",
+        "gap": "No stated limitation; method uses federated learning, graph neural network, reinforcement learning",
+        "our_difference": "adds state space model, false data injection, spoofing / sybil; joint SSM+STGNN forecasting with an online trust head trained against an explicit threat model",
+        "similarity": 0.051,
+        "novelty_distance": 0.949
       },
       {
         "title": "GraphContrast IoT for self supervised graph based anomaly detection in multivariate industrial IoT sensor networks",
@@ -195,29 +199,27 @@
         "venue": "Discover Computing",
         "what_it_does": "To ensure reliability and safety in industrial and cyber-physical systems, anomaly detection in multivariate IoT sensor data is essential",
         "gap": "No stated limitation; method uses graph neural network, transformer",
-        "our_difference": "adds foundation model, false data injection, spoofing / sybil; joint TSFM+STGNN forecasting with an online trust head trained against an explicit threat model",
+        "our_difference": "adds state space model, false data injection, spoofing / sybil; joint SSM+STGNN forecasting with an online trust head trained against an explicit threat model",
         "similarity": 0.05,
         "novelty_distance": 0.95
       },
       {
-        "title": "False Data Injection Attacks on Smart Grids: Attack Models, Challenges and Future Directions",
+        "title": "STAG-GuardNet: UAV-Assisted Spatio-Temporal Attack Graph Learning for Secure IoT Communication in Smart EV Charging Networks",
         "year": "2026",
-        "url": "https://doi.org/10.1007/s10207-026-01262-w",
+        "url": "https://doi.org/10.3390/s26185898",
         "authors": [
-          "Toro Dama Caleb",
-          "Sicong Shao",
-          "Naima Kaabouch"
+          "Abdulrahman A. Alshdadi"
         ],
-        "doi": "10.1007/s10207-026-01262-w",
-        "venue": "International Journal of Information Security",
-        "what_it_does": "Modernizing the electric power grid through advanced communications and intelligent devices has improved efficiency and reliability, but it has also expanded the cyberattack surface",
+        "doi": "10.3390/s26185898",
+        "venue": "Sensors",
+        "what_it_does": "Smart electric vehicle (EV) charging infrastructures are evolving into large-scale cyber-physical Internet of Things (IoT) systems that depend on distributed communication, real-time sensing, and spatially coordinated c…",
         "gap": "No stated limitation; method uses a conventional pipeline",
-        "our_difference": "adds foundation model, graph neural network, spoofing / sybil; joint TSFM+STGNN forecasting with an online trust head trained against an explicit threat model",
-        "similarity": 0.039,
-        "novelty_distance": 0.961
+        "our_difference": "adds graph neural network, state space model, false data injection; joint SSM+STGNN forecasting with an online trust head trained against an explicit threat model",
+        "similarity": 0.048,
+        "novelty_distance": 0.952
       }
     ],
-    "min_novelty_distance": 0.943,
+    "min_novelty_distance": 0.949,
     "verdict": "clear"
   },
   "top_papers": [],
@@ -227,7 +229,7 @@
         {
           "id": "fig1",
           "type": "architecture_diagram",
-          "title": "GRIDSENTRY pipeline",
+          "title": "AEGIS-ST pipeline",
           "nodes": [
             "Ingest",
             "Temporal encoder",
@@ -247,9 +249,9 @@
           "y": "MAE",
           "series": [
             "proposed",
-            "Chronos",
-            "TimesFM",
-            "Moirai (uni2ts)"
+            "Mamba",
+            "S4",
+            "PatchTST"
           ],
           "facet": "attack_budget_epsilon"
         },
@@ -262,7 +264,7 @@
             "- trust head",
             "- adversarial curriculum",
             "- STGNN spatial mixer",
-            "TSFM → Transformer encoder"
+            "SSM → Transformer encoder"
           ],
           "cols": [
             "MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons",
@@ -291,12 +293,12 @@
           "type": "main_results",
           "rows": [
             "proposed",
-            "Chronos",
-            "TimesFM",
-            "Moirai (uni2ts)",
+            "Mamba",
+            "S4",
+            "PatchTST",
+            "iTransformer",
             "Graph WaveNet",
-            "DCRNN",
-            "PyTorch Geometric"
+            "DCRNN"
           ],
           "cols": [
             "MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons",
@@ -377,9 +379,9 @@
     }
   },
   "bibtex": {
-    "agrawal2026replication": "@article{agrawal2026replication,\n  title = {{Replication Data for: BIO-Quantum Energy Brain (BQEB)}},\n  author = {RAKESH KUMAR AGRAWAL},\n  year = {2026},\n  journal = {Harvard Dataverse},\n  doi = {10.7910/dvn/vuvted},\n  url = {https://doi.org/10.7910/dvn/vuvted}\n}",
+    "hossen2025driven": "@article{hossen2025driven,\n  title = {{AI-Driven Framework for Secure and Efficient Load Management in Multi-Station EV Charging Networks}},\n  author = {Md Sabbir Hossen and Md Tanjil Sarker and Marran Al Qwaid and Gobbi Ramasamy and Ngu Eng Eng},\n  year = {2025},\n  journal = {World Electric Vehicle Journal},\n  doi = {10.3390/wevj16070370},\n  url = {https://doi.org/10.3390/wevj16070370}\n}",
     "sarlana2026graphcontrast": "@article{sarlana2026graphcontrast,\n  title = {{GraphContrast IoT for self supervised graph based anomaly detection in multivariate industrial IoT sensor networks}},\n  author = {Sandhya Rani Sarlana and M. V. Vijaya Saradhi and N. Murali Krishna and Ch. Bhavani and Katta Nagaraju and Kiran Kumar Reddy Penubaka},\n  year = {2026},\n  journal = {Discover Computing},\n  doi = {10.1007/s10791-026-10794-7},\n  url = {https://doi.org/10.1007/s10791-026-10794-7}\n}",
-    "caleb2026false": "@article{caleb2026false,\n  title = {{False Data Injection Attacks on Smart Grids: Attack Models, Challenges and Future Directions}},\n  author = {Toro Dama Caleb and Sicong Shao and Naima Kaabouch},\n  year = {2026},\n  journal = {International Journal of Information Security},\n  doi = {10.1007/s10207-026-01262-w},\n  url = {https://doi.org/10.1007/s10207-026-01262-w}\n}"
+    "alshdadi2026stag": "@article{alshdadi2026stag,\n  title = {{STAG-GuardNet: UAV-Assisted Spatio-Temporal Attack Graph Learning for Secure IoT Communication in Smart EV Charging Networks}},\n  author = {Abdulrahman A. Alshdadi},\n  year = {2026},\n  journal = {Sensors},\n  doi = {10.3390/s26185898},\n  url = {https://doi.org/10.3390/s26185898}\n}"
   },
   "llm": {
     "used": false,
@@ -387,6 +389,6 @@
   },
   "prose_check": {
     "cliche_violations": [],
-    "sentence_length_stdev": 11.79
+    "sentence_length_stdev": 9.93
   }
 }
