@@ -1,0 +1,64 @@
+name: Watchlist Issue Ops
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: watchlist-ops
+  cancel-in-progress: false
+
+jobs:
+  update-watchlist:
+    if: github.event.issue.user.login == 'faysalchowdhoury' && contains(github.event.issue.labels.*.name, 'watchlist-update')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e .
+      - name: Apply commands from issue body
+        id: apply
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          printf '%s\n' "$ISSUE_BODY" > "$RUNNER_TEMP/issue_body.md"
+          set +e
+          scholar-radar watchlist apply-issue --state-dir state --body-file "$RUNNER_TEMP/issue_body.md" > "$RUNNER_TEMP/changes.txt"
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/changes.txt"
+      - name: Commit and push
+        if: steps.apply.outputs.status == '0'
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/watched_orgs.json state/researcher_profile.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(watchlist): apply issue #${ISSUE_NUMBER} [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+      - name: Comment and close issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          STATUS: ${{ steps.apply.outputs.status }}
+        run: |
+          {
+            if [ "$STATUS" = "0" ]; then echo "Watchlist updated:"; else echo "No valid commands found. Use lines like \`add-org: Purdue University\` or \`add-topic: V2X misbehavior detection\`."; fi
+            echo '```'
+            cat "$RUNNER_TEMP/changes.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+          gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --reason completed
