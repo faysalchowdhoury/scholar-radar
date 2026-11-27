@@ -1,25 +1,39 @@
-"""Daily email dispatcher (stdlib smtplib + email.mime).
+"""Daily email dispatcher (stdlib only: urllib.request, smtplib, email.mime).
 
-Credentials come only from the environment (GitHub Secrets): GMAIL_USER, GMAIL_APP_PASSWORD and
-optional RECIPIENT_EMAIL (defaults to GMAIL_USER). Missing secrets -> clear warning, no failure.
+Transports are tried in this order, using the first one whose secrets are present:
+
+1. Resend API  - RESEND_API_KEY (+ optional RESEND_FROM, default onboarding@resend.dev)
+2. Brevo API   - BREVO_API_KEY (+ optional BREVO_SENDER, default RECIPIENT_EMAIL)
+3. Gmail SMTP  - GMAIL_USER + GMAIL_APP_PASSWORD (465 SSL, fallback 587 STARTTLS)
+
+RECIPIENT_EMAIL (comma-separated allowed) defaults to GMAIL_USER. If a configured transport fails, the
+next configured one is tried. No transport configured -> clear warning, no failure.
 """
 
 from __future__ import annotations
 
 import html
+import json
 import logging
 import os
 import re
 import smtplib
 import ssl
+import urllib.error
+import urllib.request
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formatdate, make_msgid
 from pathlib import Path
 
+from . import USER_AGENT
+
 log = logging.getLogger(__name__)
 
 SMTP_HOST = "smtp.gmail.com"
+RESEND_URL = "https://api.resend.com/emails"
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
+RESEND_DEFAULT_FROM = "Scholar Radar <onboarding@resend.dev>"
 
 
 def _inline(s: str) -> str:
@@ -102,34 +116,77 @@ def build_message(md: str, sender: str, recipient: str, subject: str) -> MIMEMul
     return msg
 
 
+def _env(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
+def _recipients() -> list[str]:
+    raw = _env("RECIPIENT_EMAIL") or _env("GMAIL_USER")
+    return [r.strip() for r in raw.split(",") if r.strip()]
+
+
 def email_config() -> dict | None:
-    user = os.environ.get("GMAIL_USER", "").strip()
-    pwd = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
+    """Gmail SMTP settings, or None when the Gmail secrets are absent."""
+    user, pwd = _env("GMAIL_USER"), _env("GMAIL_APP_PASSWORD")
     if not user or not pwd:
         return None
-    return {"user": user, "password": pwd.replace(" ", ""),
-            "recipient": os.environ.get("RECIPIENT_EMAIL", "").strip() or user}
+    return {"user": user, "password": pwd.replace(" ", ""), "recipient": _env("RECIPIENT_EMAIL") or user}
 
 
-def send_brief(brief_path: Path, subject: str | None = None, smtp_ssl_cls=smtplib.SMTP_SSL,
-               smtp_cls=smtplib.SMTP) -> bool:
-    """Send the brief. Returns True if sent, False if skipped (no secrets). Raises only if both transports fail."""
+def available_transports() -> list[str]:
+    """Configured transports in priority order."""
+    out = []
+    if _env("RESEND_API_KEY"):
+        out.append("resend")
+    if _env("BREVO_API_KEY"):
+        out.append("brevo")
+    if email_config():
+        out.append("gmail")
+    return out
+
+
+def http_post_json(url: str, payload: dict, headers: dict, timeout: float = 30.0) -> dict:
+    """POST JSON with the stdlib; raises RuntimeError carrying the API's error body on HTTP errors."""
+    hdrs = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": USER_AGENT}
+    hdrs.update(headers)
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=hdrs, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read().decode("utf-8") or "{}"
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:300] if exc.fp else ""
+        raise RuntimeError(f"HTTP {exc.code} from {url.split('/')[2]}: {detail}") from exc
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError:
+        return {}
+
+
+def send_via_resend(subject: str, md: str, recipients: list[str], post=http_post_json) -> dict:
+    sender = _env("RESEND_FROM") or RESEND_DEFAULT_FROM
+    payload = {"from": sender, "to": recipients, "subject": subject,
+               "html": markdown_to_html(md), "text": md}
+    return post(RESEND_URL, payload, {"Authorization": f"Bearer {_env('RESEND_API_KEY')}"})
+
+
+def send_via_brevo(subject: str, md: str, recipients: list[str], post=http_post_json) -> dict:
+    sender = _env("BREVO_SENDER") or recipients[0]
+    payload = {"sender": {"name": "Scholar Radar", "email": sender},
+               "to": [{"email": r} for r in recipients], "subject": subject,
+               "htmlContent": markdown_to_html(md), "textContent": md}
+    return post(BREVO_URL, payload, {"api-key": _env("BREVO_API_KEY")})
+
+
+def send_via_gmail(subject: str, md: str, recipients: list[str], smtp_ssl_cls=smtplib.SMTP_SSL,
+                   smtp_cls=smtplib.SMTP) -> None:
     cfg = email_config()
-    if cfg is None:
-        log.warning("Email skipped: GMAIL_USER / GMAIL_APP_PASSWORD secrets are not configured. "
-                    "Add them under Settings → Secrets and variables → Actions to receive the daily digest.")
-        return False
-    md = Path(brief_path).read_text(encoding="utf-8")
-    first = md.splitlines()[0].lstrip("# ").strip() if md else "Scholar Radar Daily Brief"
-    msg = build_message(md, cfg["user"], cfg["recipient"], subject or first)
-    recipients = [r.strip() for r in cfg["recipient"].split(",") if r.strip()]
+    msg = build_message(md, cfg["user"], ", ".join(recipients), subject)
     ctx = ssl.create_default_context()
     try:
         with smtp_ssl_cls(SMTP_HOST, 465, context=ctx, timeout=30) as s:
             s.login(cfg["user"], cfg["password"])
             s.sendmail(cfg["user"], recipients, msg.as_string())
-        log.info("Brief emailed via %s:465 (SSL) to %d recipient(s)", SMTP_HOST, len(recipients))
-        return True
+        return
     except (smtplib.SMTPException, OSError) as exc:
         log.warning("SMTP SSL on 465 failed (%s); falling back to 587 STARTTLS", exc)
     with smtp_cls(SMTP_HOST, 587, timeout=30) as s:
@@ -138,5 +195,38 @@ def send_brief(brief_path: Path, subject: str | None = None, smtp_ssl_cls=smtpli
         s.ehlo()
         s.login(cfg["user"], cfg["password"])
         s.sendmail(cfg["user"], recipients, msg.as_string())
-    log.info("Brief emailed via %s:587 (STARTTLS) to %d recipient(s)", SMTP_HOST, len(recipients))
-    return True
+
+
+def send_brief(brief_path: Path, subject: str | None = None, smtp_ssl_cls=smtplib.SMTP_SSL,
+               smtp_cls=smtplib.SMTP, post=http_post_json) -> bool:
+    """Send the brief with the first working transport.
+
+    Returns True if sent, False if skipped (nothing configured). Raises only if every configured transport fails.
+    """
+    transports = available_transports()
+    if not transports:
+        log.warning("Email skipped: no email transport configured. Add RESEND_API_KEY, BREVO_API_KEY, or "
+                    "GMAIL_USER + GMAIL_APP_PASSWORD under Settings → Secrets and variables → Actions.")
+        return False
+    recipients = _recipients()
+    if not recipients:
+        log.warning("Email skipped: RECIPIENT_EMAIL is not set (required for Resend/Brevo when GMAIL_USER is absent).")
+        return False
+    md = Path(brief_path).read_text(encoding="utf-8")
+    first = md.splitlines()[0].lstrip("# ").strip() if md else ""
+    subject = subject or first or "Scholar Radar Daily Brief"
+    errors = []
+    for name in transports:
+        try:
+            if name == "resend":
+                send_via_resend(subject, md, recipients, post=post)
+            elif name == "brevo":
+                send_via_brevo(subject, md, recipients, post=post)
+            else:
+                send_via_gmail(subject, md, recipients, smtp_ssl_cls=smtp_ssl_cls, smtp_cls=smtp_cls)
+            log.info("Brief emailed via %s to %d recipient(s)", name, len(recipients))
+            return True
+        except Exception as exc:  # noqa: BLE001 - fall through to the next configured transport
+            errors.append(f"{name}: {exc}")
+            log.warning("Email via %s failed: %s", name, exc)
+    raise RuntimeError("All email transports failed: " + " | ".join(errors))

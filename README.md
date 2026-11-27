@@ -17,16 +17,40 @@ scholar-radar runs daily on GitHub Actions. Each morning it crawls new papers an
 **Dashboard:** https://faysalchowdhoury.github.io/scholar-radar/
 **Latest brief:** [`state/LATEST_BRIEF.md`](state/LATEST_BRIEF.md) · **Machine-readable plan:** [`state/latest_plan.json`](state/latest_plan.json)
 
-## Email setup (2 minutes)
+## Email setup (1–2 minutes)
 
-The workflow runs without these secrets. It logs a warning and skips the email until you add them.
+The workflow runs without any email secrets. It logs a warning and skips the email until you add them. Secrets go under **Settings → Secrets and variables → Actions → New repository secret**.
 
-1. **Create a Gmail App Password.** Turn on 2-Step Verification for your Google account, then open https://myaccount.google.com/apppasswords. Create an app password named `scholar-radar` and copy the 16-character code.
-2. **Add two repository secrets.** Go to **Settings → Secrets and variables → Actions → New repository secret** and add:
-   - `GMAIL_USER`: your Gmail address
-   - `GMAIL_APP_PASSWORD`: the 16-character app password
+`--send-email` uses the **first configured transport** in this order. If one fails, the next configured one is tried.
 
-The digest goes to `GMAIL_USER` by default. To send it elsewhere, add a `RECIPIENT_EMAIL` secret; it accepts a comma-separated list. To test, open **Actions → Daily Radar → Run workflow**.
+| Priority | Transport | Required secrets | Optional secrets |
+|---|---|---|---|
+| 1 | Resend API | `RESEND_API_KEY`, `RECIPIENT_EMAIL` | `RESEND_FROM` (default `onboarding@resend.dev`) |
+| 2 | Brevo API | `BREVO_API_KEY`, `RECIPIENT_EMAIL` | `BREVO_SENDER` (default `RECIPIENT_EMAIL`) |
+| 3 | Gmail SMTP | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | `RECIPIENT_EMAIL` (default `GMAIL_USER`) |
+
+`RECIPIENT_EMAIL` accepts a comma-separated list.
+
+### Option A: Resend (1 minute, no password, no 2FA)
+
+1. Sign up at https://resend.com, then open **API Keys → Create API Key** and choose *Sending access*. Copy the key, which starts with `re_`.
+2. Add the secrets `RESEND_API_KEY` (the key) and `RECIPIENT_EMAIL` (the address you signed up with).
+
+Without a verified domain, Resend's shared `onboarding@resend.dev` sender can only deliver to your own Resend account address. To send to anyone else, verify a domain under **Domains** and set `RESEND_FROM`, for example `Scholar Radar <radar@yourdomain.org>`.
+
+### Option B: Brevo (1 minute, no domain needed)
+
+1. Sign up at https://www.brevo.com. The free plan allows 300 emails/day. Open **SMTP & API → API Keys → Generate a new API key** and copy the key, which starts with `xkeysib-`.
+2. Add the secrets `BREVO_API_KEY` (the key) and `RECIPIENT_EMAIL`.
+
+Brevo sends from `BREVO_SENDER`, which defaults to `RECIPIENT_EMAIL`. That address must be a verified sender under **Senders, Domains & Dedicated IPs → Senders**. Your sign-up address is usually verified already.
+
+### Option C: Gmail SMTP
+
+1. Turn on 2-Step Verification for your Google account, then create an app password named `scholar-radar` at https://myaccount.google.com/apppasswords.
+2. Add the secrets `GMAIL_USER` (your Gmail address) and `GMAIL_APP_PASSWORD` (the 16-character code).
+
+To test any option, open **Actions → Daily Radar → Run workflow**. The run log shows `Brief emailed via resend|brevo|gmail`.
 
 These optional secrets unlock more:
 

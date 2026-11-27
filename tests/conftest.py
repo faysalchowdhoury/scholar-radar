@@ -103,7 +103,8 @@ def no_real_network(monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", boom)
     for var in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "RECIPIENT_EMAIL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY",
-                "OPENALEX_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"):
+                "OPENALEX_API_KEY", "SEMANTIC_SCHOLAR_API_KEY", "RESEND_API_KEY", "RESEND_FROM",
+                "BREVO_API_KEY", "BREVO_SENDER"):
         monkeypatch.delenv(var, raising=False)
     from scholar_radar import crawler
     monkeypatch.setattr(crawler, "_sleep", lambda s: None)
