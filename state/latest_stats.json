@@ -1,6 +1,13 @@
 {
-  "papers_tracked": 0,
-  "ideas_generated": 0,
-  "last_run_date": "never",
-  "new_papers_today": 0
+  "papers_tracked": 449,
+  "ideas_generated": 1,
+  "last_run_date": "2026-11-27",
+  "new_papers_today": 449,
+  "crawled_today": 449,
+  "with_code_today": 33,
+  "lab_affiliated_today": 118,
+  "top_gap": "foundation model x V2X / cyber-physical security",
+  "novelty_verdict": "clear",
+  "run_seconds": 11.35,
+  "version": "0.1.0"
 }
