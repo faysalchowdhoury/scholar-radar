@@ -1,103 +1,324 @@
 {
  "repo": "faysalchowdhoury/scholar-radar",
  "stats": {
-  "papers_tracked": 2318,
-  "ideas_generated": 16,
-  "last_run_date": "2026-12-12",
-  "new_papers_today": 79,
-  "crawled_today": 488,
-  "with_code_today": 4,
-  "lab_affiliated_today": 77,
-  "top_gap": "foundation model x Smart & sustainable transportation",
+  "papers_tracked": 2344,
+  "ideas_generated": 17,
+  "last_run_date": "2026-12-13",
+  "new_papers_today": 26,
+  "crawled_today": 420,
+  "with_code_today": 2,
+  "lab_affiliated_today": 25,
+  "top_gap": "large language model x Predictive energy & emissions modeling",
   "novelty_verdict": "clear",
-  "run_seconds": 9.32,
+  "run_seconds": 4.93,
   "version": "0.1.0"
  },
- "latest_brief_md": "# Scholar Radar Daily Brief: 2026-12-12\n\n> 79 new works screened (openalex: 138, arxiv: 200, semantic_scholar: 100, crossref: 50, rss: 20). Profile: *ML for Smart & Sustainable Transportation and Grid-Interactive Cyber-Physical Systems*. Gap selected: **foundation model × Smart & sustainable transportation** (gap score 5.349).\n\n## 1. Working Title & Target Venues\n\n**ECOSCAN: Attack-Aware Foundation-Model Forecasting with Language-Model Context for Network Traffic under Prompt Injection**\n\nTarget venues: IEEE T-ITS, KDD, NeurIPS, Transportation Research Part C, IEEE S&P, ACM CCS\n\n## 2. Structured Abstract Draft\n\n- **Background.** Road-network forecasting models are evaluated on a handful of small benchmarks and break when sensors churn, the graph changes, or the model must transfer to a new city.\n- **Gap.** Recent foundation model work is aimed at language and generic benchmarks, not at the sensor-level traffic state under attack. Today's crawl surfaced \"ASAP-3R: Towards Training-Free Extreme Sparsity in Geometric Foundation Models\" (Carnegie Mellon University), which shows the foundation model family moving fast. Of the 79 new papers we screened, none pairs foundation models with network traffic.\n- **Method.** We propose ECOSCAN. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with prompt injection / jailbreak and intrusion perturbations drawn from an explicit threat model.\n- **Evaluation.** The protocol uses METR-LA / PEMS-BAY and LargeST, compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15/30/60 min together with detection latency (ms).\n- **Contribution.** If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\n**Full paragraph:**\n\nRoad-network forecasting models are evaluated on a handful of small benchmarks and break when sensors churn, the graph changes, or the model must transfer to a new city. Recent foundation model work is aimed at language and generic benchmarks, not at the sensor-level traffic state under attack. Today's crawl surfaced \"ASAP-3R: Towards Training-Free Extreme Sparsity in Geometric Foundation Models\" (Carnegie Mellon University), which shows the foundation model family moving fast. Of the 79 new papers we screened, none pairs foundation models with network traffic. We propose ECOSCAN. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with prompt injection / jailbreak and intrusion perturbations drawn from an explicit threat model. The protocol uses METR-LA / PEMS-BAY and LargeST, compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15/30/60 min together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\n*Keywords:* foundation model, large language model, network traffic, prompt injection, robust forecasting, anomaly detection\n\n## 3. Problem Statement & Notation\n\nGiven a dynamic graph $G_t$ and a possibly manipulated history $\\tilde{X}$, learn $f_\\theta$ that forecasts sensor-level traffic state over horizon $H$ while producing per-node trust scores $s_\\omega$, such that worst-case error under the threat set $\\Delta$ stays within a factor $(1+\\kappa)$ of clean error and detection latency stays below a safety budget $\\tau$.\n\n```latex\nG_t = (\\mathcal{V}, \\mathcal{E}_t, \\mathbf{A}_t)\\ \\text{dynamic graph of } N=|\\mathcal{V}| \\text{ nodes (stations / vehicles / sensors)}\n\\mathbf{X}_{t-L+1:t} \\in \\mathbb{R}^{N \\times L \\times F}\\ \\text{observed history},\\ \\mathbf{Y}_{t+1:t+H} \\in \\mathbb{R}^{N \\times H}\\ \\text{targets}\n\\tilde{\\mathbf{X}} = \\mathbf{X} + \\boldsymbol{\\delta},\\ \\|\\boldsymbol{\\delta}\\|_{p} \\le \\epsilon,\\ \\boldsymbol{\\delta} \\in \\Delta_{\\text{threat}}\\ \\text{(adversarial manipulation)}\nf_\\theta = h_\\phi \\circ g_\\psi\\ \\text{with temporal encoder } g_\\psi \\text{ and graph mixer } h_\\phi;\\ s_\\omega(\\tilde{\\mathbf{X}}) \\in [0,1]^N\\ \\text{trust scores}\n\\min_\\theta \\ \\mathbb{E}_{(\\mathbf{X},\\mathbf{Y})}\\Big[\\max_{\\boldsymbol{\\delta}\\in\\Delta}\\ \\ell\\big(f_\\theta(\\tilde{\\mathbf{X}} \\odot s_\\omega),\\mathbf{Y}\\big)\\Big] + \\lambda\\, \\mathcal{L}_{\\text{detect}}(s_\\omega)\n```\n\n## 4. Proposed System Architecture / Algorithm Pipeline\n\n1. Ingest: windowed telemetry (sensor-level traffic state) + road/feeder graph snapshot $G_t$.\n2. Temporal encoder: pretrained time-series foundation model with lightweight adapters per node (reuses a model pretrained on billions of time points and adapts it with a few thousand parameters).\n3. Spatial mixer: LLM-conditioned forecaster (conditions numeric forecasts on retrieved event descriptions).\n4. Trust head: residual-consistency scorer $s_\\omega$ comparing each node with its graph neighbours and its own forecast residual.\n5. Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.\n6. Adversarial curriculum: inner maximisation over prompt injection / jailbreak, intrusion with budget $\\epsilon$ ramp.\n7. Operator report: forecast, flagged nodes, and an attribution trace per alert.\n\n```text\ntelemetry + G_t ──► temporal encoder ──► spatial mixer ──► trust head ──► gated quantile forecast\n                          ▲                                   │\n                          └──── adversarial curriculum ◄──────┘ (inner max over threat set Δ)\n```\n\n## 5. Novelty Differentiation Table\n\nReverse-literature check (live, query: `foundation model large language model network traffic prompt injection robust forecasting anomaly detection`, 14 candidates). Minimum novelty distance: **0.952** → clear.\n\n| # | Closest Prior Work | What It Does | Stated Gap | Our Proposed Method | Novelty Distance |\n|---|---|---|---|---|---|\n| 1 | [An Empirical Evaluation of Prompt Injection Detection and Refusal-Usefulness Tradeoffs Usi](https://doi.org/10.63575/cia.2025.30205) (2025) | Prompt injection is a leading security risk for large language model (LLM) applications because adversaries can embed instructions that override system intent, exfiltrate hidden prompts, or trigger unsafe tool use | No stated limitation; method uses large language model, llm agent | adds foundation model, intrusion; targets Smart & sustainable transportation; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model | 0.952 |\n| 2 | [A Survey of Deep Learning and Foundation Models for Time Series Forecasting](http://arxiv.org/abs/2401.13912) (2024) | Deep Learning has been successfully applied to many application domains, yet its advantages have been slow to emerge for time series forecasting | No stated limitation; method uses foundation model, graph neural network, large language model, transformer | adds intrusion, prompt injection / jailbreak; targets Smart & sustainable transportation; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model | 0.965 |\n| 3 | [Large Language Model-Driven Federated Learning Framework for Adaptive Traffic Forecasting ](https://www.jaair.org/index.php/home/article/view/126) (2026) | Next-generation wireless networks will operate in highly dynamic, heterogeneous, and ultra-dense environments that demand real-time traffic forecasting for resource allocation, energy optimization, and quality-of-servic… | No stated limitation; method uses federated learning, large language model, multimodal transformer | adds foundation model, intrusion, prompt injection / jailbreak; targets Smart & sustainable transportation; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model | 0.966 |\n\n## 6. Datasets, Baselines, Metrics & Ablation Matrix\n\n**Open datasets / simulators**\n\n- [METR-LA / PEMS-BAY](https://github.com/liyaguang/DCRNN): loop-detector speed benchmarks\n- [LargeST](https://github.com/liuxu77/LargeST): 8,600-sensor California benchmark\n- [Eclipse SUMO](https://github.com/eclipse-sumo/sumo): counterfactual scenario generation\n- [VeReMi / VeReMi Extension](https://veremi-dataset.github.io/): V2X misbehavior (position/speed falsification, Sybil, DoS)\n\n**Open-source baselines**\n\n- [Chronos](https://github.com/amazon-science/chronos-forecasting)\n- [TimesFM](https://github.com/google-research/timesfm)\n- [Moirai (uni2ts)](https://github.com/SalesforceAIResearch/uni2ts)\n- [Time-Series-Library](https://github.com/thuml/Time-Series-Library)\n\n**Metrics:** MAE / RMSE / MAPE at 15/30/60 min; transfer error to unseen city; inference latency per graph; detection latency (ms)\n\n| Variant | Temporal encoder | Spatial mixer | Trust head | Adversarial curriculum |\n|---|---|---|---|---|\n| Full model | ✓ | ✓ | ✓ | ✓ |\n| - trust head | ✓ | ✓ | ✗ | ✓ |\n| - adversarial curriculum | ✓ | ✓ | ✓ | ✗ |\n| - LLM spatial mixer | ✓ | ✗ | ✓ | ✓ |\n| TSFM → Transformer encoder | ✗ | ✓ | ✓ | ✓ |\n\n## 7. Today's Top Crawled Papers & Lab Releases\n\n| # | Title | Authors & Lab/University | DOI / arXiv / Blog URL | Code | Why It Matters |\n|---|---|---|---|---|---|\n| 1 | White shark optimizer with graph attention-aware fusion network approach for energy management of renewable energy sourc | Rajasekaran Stanislaus, Mary Beula Aron, Jeyasudha S et al. | [doi:10.1016/j.epsr.2026.114637](https://doi.org/10.1016/j.epsr.2026.114637) | – | Uses graph neural network; touches ev charging-load forecasting & grid resilience (score 0.56). |\n| 2 | The impact of technology nonlinearities on capacity expansion models and a tractable linear formulation | Federica Iannucci, Ruaridh Macdonald (MIT, ETH Zurich) | [doi:10.48550/arxiv.2612.15343](https://arxiv.org/abs/2612.15343) | – | From mit, eth zurich; touches predictive energy & emissions modeling (score 0.56). |\n| 3 | Easing power grid congestion |  (Google DeepMind) | [blog](https://deepmind.google/blog/canos-pst-and-canos-switch-easing-power-grid-congestion/) | – | From google deepmind; touches ev charging-load forecasting & grid resilience; same-day lab release (score 0.52). |\n| 4 | Complex Problem Solving in Large Language Models: A Statistical Control Survey and Diagnostic Framework | Jiazhang Cai, Tao Wang, Ruidong Zhang et al. (Stanford University, Carnegie Mellon University) | [doi:10.21203/rs.3.rs-11052427/v1](https://doi.org/10.21203/rs.3.rs-11052427/v1) | – | From stanford university, carnegie mellon university; uses large language model; touches smart & sustainable transportation (score 0.51). |\n| 5 | Frame Attention: Frame-Aware Sparse Attention for Efficient Video Diffusion | Jusen Du, Yuyang Zhao, Yu Cheng et al. (NVIDIA, MIT) | [arXiv:2612.16349](https://arxiv.org/abs/2612.16349) | [GitHub](https://github.com/JusenD/FrameAttention) | From nvidia, mit; uses transformer; code released (score 0.51). |\n| 6 | Anomalous API Request Detection using LLM-Assisted Factorized Naive Bayes | Amir Mukeri, Ramesh Dhanalakota, Himanshu Gupta et al. (Microsoft Research) | [doi:10.48550/arxiv.2612.15320](https://arxiv.org/abs/2612.15320) | – | From microsoft research; uses large language model; touches v2x / cyber-physical security (score 0.50). |\n| 7 | UNAGI: An Operational Framework for Measuring Developer Performance in Agentic Coding | Alexandra Savelieva, Dimitra Emmanouilidou, Billy Dickson et al. (Microsoft Research) | [arXiv:2612.16094](https://arxiv.org/abs/2612.16094) | – | From microsoft research; uses llm agent; touches predictive energy & emissions modeling (score 0.49). |\n| 8 | Static Benchmarks Are Not Enough: The Need for Dynamic, Adversarial Evaluation of PHI-Handling Medical Agents | Harini Dandu, Varun Vankineni (Georgia Tech) | [doi:10.48550/arxiv.2612.15167](https://arxiv.org/abs/2612.15167) | – | From georgia tech; touches v2x / cyber-physical security; threat model: prompt injection / jailbreak (score 0.48). |\n| 9 | Loom: Workflow-Aware Network Scheduling for Agentic LLM Pipelines | Mingyu Kang, Seoyun Yun (Stanford University) | [arXiv:2612.15709](https://arxiv.org/abs/2612.15709) | – | From stanford university; uses large language model, llm agent; touches smart & sustainable transportation (score 0.47). |\n| 10 | OmniSG: Omni-modal Scene Graph Parser | Yue Zhang, Yixin Yan, Shengqiong Wu (University of Oxford) | [arXiv:2612.16466](https://arxiv.org/abs/2612.16466) | [GitHub](https://github.com/scene-graph/OmniSG) | From university of oxford; uses large language model, multimodal transformer; code released (score 0.47). |\n| 11 | ASAP-3R: Towards Training-Free Extreme Sparsity in Geometric Foundation Models | Ryan Lu, Yuchen Zhang, Jianing Yang et al. (Carnegie Mellon University) | [doi:10.48550/arxiv.2612.14391](https://arxiv.org/abs/2612.14391) | – | From carnegie mellon university; uses foundation model; touches ev charging-load forecasting & grid resilience (score 0.47). |\n| 12 | BAE: Machine Translation Evaluation Beyond Semantic Adequacy | Ching Wing Kwok, Yichen Lu, Yuxuan Wang et al. (Carnegie Mellon University, UIUC) | [arXiv:2612.15964](https://arxiv.org/abs/2612.15964) | [GitHub](https://github.com/SeleiXi/BAE) | From carnegie mellon university, uiuc; uses large language model; code released (score 0.47). |\n\n## 8. Trend Radar\n\n- **Emerging keyphrases:** learning, language, data, visual, agents, video, evidence, training, evaluation, research, reasoning, semantic\n- **Architectures today:** large language model (26), multimodal transformer (14), llm agent (11), reinforcement learning (5), foundation model (2), diffusion model (2), graph neural network (1), transformer (1)\n- **Threat models today:** prompt injection / jailbreak (2), intrusion (2)\n- **Datasets mentioned:** SVG-Stack (1)\n- **Cluster** (74 papers): learning, language, data, visual, agents, video\n- **Stated limitations / future-work hooks:**\n  - *Complex Problem Solving in Large Language Models: A Statistical Control Survey a*: \"This perspective clarifies what current methods estimate and control, what remains uncontrolled, and why reliable validation, targeted recovery, calibrated uncertainty, and matched-budget evaluation are central open prob\"\n  - *BAE: Machine Translation Evaluation Beyond Semantic Adequacy*: \"Evaluating overall translation quality beyond semantic adequacy remains challenging.\"\n  - *A Kresling Origami Locomotor with Adaptive Control for Granular Terrain Mobility*: \"To address this limitation, we develop a slip-aware adaptive control law that adjusts the locomotion gait in response to changing terrain conditions while exploiting the underlying mechanical properties of the Kresling m\"\n  - *A Benchmark for Zero-Shot Temporal Action Detection with Multimodal Large Langua*: \"Although general-purpose multimodal large language models (MLLMs) can readily summarize video content, their ability to produce precise, event-level annotations directly remains underexplored.\"\n- **Ranked cross-domain gaps:**\n  - foundation model × Smart & sustainable transportation: score 5.349 (2 arch papers, 8 domain papers, 0 at the intersection)\n  - multimodal transformer × Smart & sustainable transportation: score 5.349 (14 arch papers, 8 domain papers, 0 at the intersection)\n  - foundation model × V2X / cyber-physical security: score 5.1 (2 arch papers, 4 domain papers, 0 at the intersection)\n  - foundation model × Predictive energy & emissions modeling: score 5.1 (2 arch papers, 4 domain papers, 0 at the intersection)\n  - multimodal transformer × EV charging-load forecasting & grid resilience: score 5.1 (14 arch papers, 4 domain papers, 0 at the intersection)\n\n## 9. Copy-Paste LaTeX Publication Outline\n\n```latex\n\\documentclass[journal]{IEEEtran}\n\\usepackage{amsmath,amssymb,booktabs,graphicx,algorithm,algpseudocode,hyperref}\n\\title{ECOSCAN: Attack-Aware Foundation-Model Forecasting with Language-Model Context for Network Traffic under Prompt Injection}\n\\author{Author Names\\thanks{Affiliations.}}\n\\begin{document}\n\\maketitle\n\\begin{abstract}\nRoad-network forecasting models are evaluated on a handful of small benchmarks and break when sensors churn, the graph changes, or the model must transfer to a new city. Recent foundation model work is aimed at language and generic benchmarks, not at the sensor-level traffic state under attack. Today's crawl surfaced \"ASAP-3R: Towards Training-Free Extreme Sparsity in Geometric Foundation Models\" (Carnegie Mellon University), which shows the foundation model family moving fast. Of the 79 new papers we screened, none pairs foundation models with network traffic. We propose ECOSCAN. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with prompt injection / jailbreak and intrusion perturbations drawn from an explicit threat model. The protocol uses METR-LA / PEMS-BAY and LargeST, compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15/30/60 min together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\\end{abstract}\n\\begin{IEEEkeywords}\nfoundation model, large language model, network traffic, prompt injection, robust forecasting, anomaly detection\n\\end{IEEEkeywords}\n\n\\section{Introduction}\n% Motivation: Smart \\& sustainable transportation; gap: foundation model x Smart \\& sustainable transportation under attack.\n% Contributions (3 bullets): model, trust head + threat model, open benchmark protocol.\nRecent work \\cite{stanislaus2027white,iannucci2026impact,anon2026easing,cai2026complex,du2026frame} ...\n\n\\section{Related Work}\n\\subsection{Foundation Model for Forecasting}\n\\subsection{Attacks and Defenses in V2X / cyber-physical security}\n\n\\section{Problem Formulation}\n\\begin{align}\n  G_t = (\\mathcal{V}, \\mathcal{E}_t, \\mathbf{A}_t)\\ \\text{dynamic graph of } N=|\\mathcal{V}| \\text{ nodes (stations / vehicles / sensors)} \\\\\n  \\mathbf{X}_{t-L+1:t} \\in \\mathbb{R}^{N \\times L \\times F}\\ \\text{observed history},\\ \\mathbf{Y}_{t+1:t+H} \\in \\mathbb{R}^{N \\times H}\\ \\text{targets} \\\\\n  \\tilde{\\mathbf{X}} = \\mathbf{X} + \\boldsymbol{\\delta},\\ \\|\\boldsymbol{\\delta}\\|_{p} \\le \\epsilon,\\ \\boldsymbol{\\delta} \\in \\Delta_{\\text{threat}}\\ \\text{(adversarial manipulation)} \\\\\n  f_\\theta = h_\\phi \\circ g_\\psi\\ \\text{with temporal encoder } g_\\psi \\text{ and graph mixer } h_\\phi;\\ s_\\omega(\\tilde{\\mathbf{X}}) \\in [0,1]^N\\ \\text{trust scores} \\\\\n  \\min_\\theta \\ \\mathbb{E}_{(\\mathbf{X},\\mathbf{Y})}\\Big[\\max_{\\boldsymbol{\\delta}\\in\\Delta}\\ \\ell\\big(f_\\theta(\\tilde{\\mathbf{X}} \\odot s_\\omega),\\mathbf{Y}\\big)\\Big] + \\lambda\\, \\mathcal{L}_{\\text{detect}}(s_\\omega) \\\\\n\\end{align}\n\n\\section{Method: ECOSCAN}\n\\begin{algorithm}[t]\n\\caption{ECOSCAN training loop}\n\\begin{algorithmic}[1]\n  \\State Ingest: windowed telemetry (sensor-level traffic state) + road/feeder graph snapshot G\\_t.\n  \\State Temporal encoder: pretrained time-series foundation model with lightweight adapters per node (reuses a model pretrained on billions of time points and adapts it with a few thousand parameters).\n  \\State Spatial mixer: LLM-conditioned forecaster (conditions numeric forecasts on retrieved event descriptions).\n  \\State Trust head: residual-consistency scorer s\\_\\omega comparing each node with its graph neighbours and its own forecast residual.\n  \\State Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.\n  \\State Adversarial curriculum: inner maximisation over prompt injection / jailbreak, intrusion with budget \\epsilon ramp.\n  \\State Operator report: forecast, flagged nodes, and an attribution trace per alert.\n\\end{algorithmic}\n\\end{algorithm}\n\n\\section{Experimental Setup}\n% Datasets: METR-LA / PEMS-BAY; LargeST; Eclipse SUMO; VeReMi / VeReMi Extension\n% Baselines: Chronos; TimesFM; Moirai (uni2ts); Time-Series-Library\n% Metrics: MAE / RMSE / MAPE at 15/30/60 min; transfer error to unseen city; inference latency per graph; detection latency (ms)\n\n\\begin{table}[t]\n\\centering\n\\caption{Closest prior work vs.\\ ECOSCAN}\n\\begin{tabular}{p{2.6cm}p{2.6cm}p{2.6cm}}\n\\toprule\nPrior work & What it does & Our difference \\\\\n\\midrule\n    An Empirical Evaluation of Prompt Injection Detection and Re (2025) & Prompt injection is a leading security risk for large language model (LLM) applications be & adds foundation model, intrusion; targets Smart \\& sustainable transportation; joint TSFM+L \\\\\n    A Survey of Deep Learning and Foundation Models for Time Ser (2024) & Deep Learning has been successfully applied to many application domains, yet its advantage & adds intrusion, prompt injection / jailbreak; targets Smart \\& sustainable transportation;  \\\\\n    Large Language Model-Driven Federated Learning Framework for (2026) & Next-generation wireless networks will operate in highly dynamic, heterogeneous, and ultra & adds foundation model, intrusion, prompt injection / jailbreak; targets Smart \\& sustainabl \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}\n\n\\section{Results}\n\\subsection{Clean Accuracy}\n\\subsection{Robustness Under Attack}\n\\subsection{Ablations}\n\n\\section{Discussion and Limitations}\n\\section{Conclusion}\n\\bibliographystyle{IEEEtran}\n\\bibliography{refs}\n\\end{document}\n```\n\n## 10. BibTeX\n\n```bibtex\n@article{stanislaus2027white,\n  title = {{White shark optimizer with graph attention-aware fusion network approach for energy management of renewable energy sources in the smart grid}},\n  author = {Rajasekaran Stanislaus and Mary Beula Aron and Jeyasudha S and Muruganantham Balakrishnan},\n  year = {2027},\n  journal = {Electric Power Systems Research},\n  doi = {10.1016/j.epsr.2026.114637},\n  url = {https://doi.org/10.1016/j.epsr.2026.114637}\n}\n\n@misc{iannucci2026impact,\n  title = {{The impact of technology nonlinearities on capacity expansion models and a tractable linear formulation}},\n  author = {Federica Iannucci and Ruaridh Macdonald},\n  year = {2026},\n  eprint = {2612.15343},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.15343},\n  url = {https://arxiv.org/abs/2612.15343}\n}\n\n@misc{anon2026easing,\n  title = {{Easing power grid congestion}},\n  author = {Anonymous},\n  year = {2026},\n  howpublished = {Google DeepMind blog},\n  url = {https://deepmind.google/blog/canos-pst-and-canos-switch-easing-power-grid-congestion/}\n}\n\n@article{cai2026complex,\n  title = {{Complex Problem Solving in Large Language Models: A Statistical Control Survey and Diagnostic Framework}},\n  author = {Jiazhang Cai and Tao Wang and Ruidong Zhang and Siyuan Li and Terry Ma and Luyang Fang and Haoran Lu and Huimin Cheng and Yingchuan Zhang and Shushan Wu and Rui Xie and Lin Tang and others},\n  year = {2026},\n  journal = {Research Square},\n  doi = {10.21203/rs.3.rs-11052427/v1},\n  url = {https://doi.org/10.21203/rs.3.rs-11052427/v1}\n}\n\n@misc{du2026frame,\n  title = {{Frame Attention: Frame-Aware Sparse Attention for Efficient Video Diffusion}},\n  author = {Jusen Du and Yuyang Zhao and Yu Cheng and Song Han and Han Cai},\n  year = {2026},\n  eprint = {2612.16349},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  url = {https://arxiv.org/abs/2612.16349}\n}\n\n@misc{mukeri2026anomalous,\n  title = {{Anomalous API Request Detection using LLM-Assisted Factorized Naive Bayes}},\n  author = {Amir Mukeri and Ramesh Dhanalakota and Himanshu Gupta and Rakesh Mishra},\n  year = {2026},\n  eprint = {2612.15320},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.15320},\n  url = {https://arxiv.org/abs/2612.15320}\n}\n\n@misc{savelieva2026unagi,\n  title = {{UNAGI: An Operational Framework for Measuring Developer Performance in Agentic Coding}},\n  author = {Alexandra Savelieva and Dimitra Emmanouilidou and Billy Dickson and Ivan Tashev},\n  year = {2026},\n  eprint = {2612.16094},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  url = {https://arxiv.org/abs/2612.16094}\n}\n\n@misc{dandu2026static,\n  title = {{Static Benchmarks Are Not Enough: The Need for Dynamic, Adversarial Evaluation of PHI-Handling Medical Agents}},\n  author = {Harini Dandu and Varun Vankineni},\n  year = {2026},\n  eprint = {2612.15167},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.15167},\n  url = {https://arxiv.org/abs/2612.15167}\n}\n\n@misc{kang2026loom,\n  title = {{Loom: Workflow-Aware Network Scheduling for Agentic LLM Pipelines}},\n  author = {Mingyu Kang and Seoyun Yun},\n  year = {2026},\n  eprint = {2612.15709},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  url = {https://arxiv.org/abs/2612.15709}\n}\n\n@misc{zhang2026omnisg,\n  title = {{OmniSG: Omni-modal Scene Graph Parser}},\n  author = {Yue Zhang and Yixin Yan and Shengqiong Wu},\n  year = {2026},\n  eprint = {2612.16466},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  url = {https://arxiv.org/abs/2612.16466}\n}\n\n@misc{lu2026asap,\n  title = {{ASAP-3R: Towards Training-Free Extreme Sparsity in Geometric Foundation Models}},\n  author = {Ryan Lu and Yuchen Zhang and Jianing Yang and Wenshan Wang and Joyce Chai and Sebastian Scherer},\n  year = {2026},\n  eprint = {2612.14391},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.14391},\n  url = {https://arxiv.org/abs/2612.14391}\n}\n\n@misc{kwok2026machine,\n  title = {{BAE: Machine Translation Evaluation Beyond Semantic Adequacy}},\n  author = {Ching Wing Kwok and Yichen Lu and Yuxuan Wang and Beining Zhang and Wei Dai and Jiaen Liu and Bo Li and Yixu Huang and Bingxi Zhao and Jie Min and Shucheng Fang and Chen Chen},\n  year = {2026},\n  eprint = {2612.15964},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  url = {https://arxiv.org/abs/2612.15964}\n}\n\n@article{brooks2025empirical,\n  title = {{An Empirical Evaluation of Prompt Injection Detection and Refusal-Usefulness Tradeoffs Using the deepset/prompt-injections Dataset}},\n  author = {Daniel Brooks and Samuel Turner},\n  year = {2025},\n  journal = {Journal of Computing Innovations and Applications},\n  doi = {10.63575/cia.2025.30205},\n  url = {https://doi.org/10.63575/cia.2025.30205}\n}\n\n@misc{miller2024survey,\n  title = {{A Survey of Deep Learning and Foundation Models for Time Series Forecasting}},\n  author = {John Arthur Miller and Mohammed Aldosari and Farah Saeed and Nasid Habib Barna and Subas Rana and Ismailcem Budak Arpinar},\n  year = {2024},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2401.13912},\n  url = {http://arxiv.org/abs/2401.13912}\n}\n\n@misc{phillips2026large,\n  title = {{Large Language Model-Driven Federated Learning Framework for Adaptive Traffic Forecasting in Next-Generation Wireless Networks}},\n  author = {Jerome C. Phillips and Arthur Ortega and Matteo M. Reed},\n  year = {2026},\n  howpublished = {Journal of Advanced Artificial Intelligence Research},\n  url = {https://www.jaair.org/index.php/home/article/view/126}\n}\n```\n\n---\nMachine-readable handoff: [`state/latest_plan.json`](https://raw.githubusercontent.com/faysalchowdhoury/scholar-radar/main/state/latest_plan.json). Figures/tables → `scholar-viz`; prose refinement → `scholar-humanize`.\n",
+ "latest_brief_md": "# Scholar Radar Daily Brief: 2026-12-13\n\n> 26 new works screened (openalex: 86, arxiv: 200, semantic_scholar: 100, crossref: 50, rss: 15). Profile: *ML for Smart & Sustainable Transportation and Grid-Interactive Cyber-Physical Systems*. Gap selected: **large language model × Predictive energy & emissions modeling** (gap score 4.035).\n\n## 1. Working Title & Target Venues\n\n**ECOSCAN: Attack-Aware LLM-Conditioned Forecasting with Agentic Triage for Vehicle Energy and Emissions under False Data Injection**\n\nTarget venues: Applied Energy, IEEE T-ITS, Transportation Research Part D, NeurIPS (Datasets & Benchmarks), IEEE S&P, ACM CCS\n\n## 2. Structured Abstract Draft\n\n- **Background.** Energy and emissions estimates drive eco-routing, fleet electrification and carbon accounting, yet most models are fitted per vehicle type and degrade on unseen routes, weather and drivers.\n- **Gap.** Recent large language model work is aimed at language and generic benchmarks, not at the trip-level energy and CO2 trace under attack. Today's crawl surfaced \"Mechanistic Interpretability of Antibody Language Models Using SAEs\" (MIT), which shows the large language model family moving fast. Of the 26 new papers we screened, none pairs large language models with vehicle energy & emissions.\n- **Method.** We propose ECOSCAN. It couples an LLM-conditioned forecaster, which conditions numeric forecasts on retrieved event descriptions, with a tool-using LLM agent for operator triage that calls forecasting and detection tools, then explains its decision trace to an operator. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model.\n- **Evaluation.** The protocol uses Vehicle Energy Dataset (VED) and eVED (extended VED), compares against Time-Series-Library and Chronos, and reports MAE / MAPE of trip energy (kWh, L) together with detection latency (ms).\n- **Contribution.** If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\n**Full paragraph:**\n\nEnergy and emissions estimates drive eco-routing, fleet electrification and carbon accounting, yet most models are fitted per vehicle type and degrade on unseen routes, weather and drivers. Recent large language model work is aimed at language and generic benchmarks, not at the trip-level energy and CO2 trace under attack. Today's crawl surfaced \"Mechanistic Interpretability of Antibody Language Models Using SAEs\" (MIT), which shows the large language model family moving fast. Of the 26 new papers we screened, none pairs large language models with vehicle energy & emissions. We propose ECOSCAN. It couples an LLM-conditioned forecaster, which conditions numeric forecasts on retrieved event descriptions, with a tool-using LLM agent for operator triage that calls forecasting and detection tools, then explains its decision trace to an operator. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses Vehicle Energy Dataset (VED) and eVED (extended VED), compares against Time-Series-Library and Chronos, and reports MAE / MAPE of trip energy (kWh, L) together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\n*Keywords:* large language model, llm agent, vehicle energy & emissions, false data injection, robust forecasting, anomaly detection\n\n## 3. Problem Statement & Notation\n\nGiven a dynamic graph $G_t$ and a possibly manipulated history $\\tilde{X}$, learn $f_\\theta$ that forecasts trip-level energy and CO2 trace over horizon $H$ while producing per-node trust scores $s_\\omega$, such that worst-case error under the threat set $\\Delta$ stays within a factor $(1+\\kappa)$ of clean error and detection latency stays below a safety budget $\\tau$.\n\n```latex\nG_t = (\\mathcal{V}, \\mathcal{E}_t, \\mathbf{A}_t)\\ \\text{dynamic graph of } N=|\\mathcal{V}| \\text{ nodes (stations / vehicles / sensors)}\n\\mathbf{X}_{t-L+1:t} \\in \\mathbb{R}^{N \\times L \\times F}\\ \\text{observed history},\\ \\mathbf{Y}_{t+1:t+H} \\in \\mathbb{R}^{N \\times H}\\ \\text{targets}\n\\tilde{\\mathbf{X}} = \\mathbf{X} + \\boldsymbol{\\delta},\\ \\|\\boldsymbol{\\delta}\\|_{p} \\le \\epsilon,\\ \\boldsymbol{\\delta} \\in \\Delta_{\\text{threat}}\\ \\text{(adversarial manipulation)}\nf_\\theta = h_\\phi \\circ g_\\psi\\ \\text{with temporal encoder } g_\\psi \\text{ and graph mixer } h_\\phi;\\ s_\\omega(\\tilde{\\mathbf{X}}) \\in [0,1]^N\\ \\text{trust scores}\n\\min_\\theta \\ \\mathbb{E}_{(\\mathbf{X},\\mathbf{Y})}\\Big[\\max_{\\boldsymbol{\\delta}\\in\\Delta}\\ \\ell\\big(f_\\theta(\\tilde{\\mathbf{X}} \\odot s_\\omega),\\mathbf{Y}\\big)\\Big] + \\lambda\\, \\mathcal{L}_{\\text{detect}}(s_\\omega)\n```\n\n## 4. Proposed System Architecture / Algorithm Pipeline\n\n1. Ingest: windowed telemetry (trip-level energy and CO2 trace) + road/feeder graph snapshot $G_t$.\n2. Temporal encoder: LLM-conditioned forecaster per node (conditions numeric forecasts on retrieved event descriptions).\n3. Spatial mixer: tool-using LLM agent for operator triage (calls forecasting and detection tools, then explains its decision trace to an operator).\n4. Trust head: residual-consistency scorer $s_\\omega$ comparing each node with its graph neighbours and its own forecast residual.\n5. Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.\n6. Adversarial curriculum: inner maximisation over false data injection, spoofing / sybil with budget $\\epsilon$ ramp.\n7. Operator report: forecast, flagged nodes, and an attribution trace per alert.\n\n```text\ntelemetry + G_t ──► temporal encoder ──► spatial mixer ──► trust head ──► gated quantile forecast\n                          ▲                                   │\n                          └──── adversarial curriculum ◄──────┘ (inner max over threat set Δ)\n```\n\n## 5. Novelty Differentiation Table\n\nReverse-literature check (live, query: `large language model llm agent vehicle energy & emissions false data injection robust forecasting anomaly detection`, 15 candidates). Minimum novelty distance: **0.961** → clear.\n\n| # | Closest Prior Work | What It Does | Stated Gap | Our Proposed Method | Novelty Distance |\n|---|---|---|---|---|---|\n| 1 | [Anomaly Detection And Root-Cause Determination For Automotive Applications Using Deep Lear](https://research.sabanciuniv.edu/id/eprint/53593/1/10738637.pdf) (2025) | Anomaly detection in heavy-duty vehicles (HDVs) is crucial for predictive maintenanceand efficient fleet management, yet it poses considerable challenges due to thecomplex interplay between mechanical systems, diverse o… | Excessive fuel consumptionsignificantly impacts operational efficiency and regulatory compliance, whereasAPS failures frequently result in costly breakdowns and downtime. | adds false data injection, spoofing / sybil; joint LLM+Agent forecasting with an online trust head trained against an explicit threat model | 0.961 |\n| 2 | [Power-Q: A Hybrid Screener-Analyst Framework Using LLM Agents for Real-Time Grid Monitorin](https://doi.org/10.1109/access.2026.3683539) (2026) | This paper presents Power-Q, a hybrid multi-agent framework that combines rule-based anomaly screening with Large Language Model (LLM)-driven analytical agents to deliver explainable, near real-time supervisory insights… | No stated limitation; method uses large language model, llm agent | adds false data injection, spoofing / sybil; targets Predictive energy & emissions modeling; joint LLM+Agent forecasting with an online trust head trained against an explicit threat model | 0.963 |\n| 3 | [Ethical and governance challenges of large language models in power and energy systems: a ](https://doi.org/10.1016/j.nexus.2026.100869) (2026) | Large Language Models (LLMs) are increasingly used for forecasting, monitoring, diagnostics, predictive maintenance, and decision support in power and energy systems, yet their deployment in safety-critical infrastructu… | No stated limitation; method uses large language model, llm agent, multimodal transformer, retrieval-augmented generation | adds false data injection, spoofing / sybil; joint LLM+Agent forecasting with an online trust head trained against an explicit threat model | 0.971 |\n\n## 6. Datasets, Baselines, Metrics & Ablation Matrix\n\n**Open datasets / simulators**\n\n- [Vehicle Energy Dataset (VED)](https://github.com/gsoh/VED): 383 vehicles, fuel/energy + GPS\n- [eVED (extended VED)](https://github.com/zhangsl2013/eVED): map-matched VED with road attributes\n- [Open Power System Data - time series](https://data.open-power-system-data.org/time_series/): grid carbon intensity proxy\n- [VeReMi / VeReMi Extension](https://veremi-dataset.github.io/): V2X misbehavior (position/speed falsification, Sybil, DoS)\n\n**Open-source baselines**\n\n- [Time-Series-Library](https://github.com/thuml/Time-Series-Library)\n- [Chronos](https://github.com/amazon-science/chronos-forecasting)\n- [ART](https://github.com/Trusted-AI/adversarial-robustness-toolbox)\n\n**Metrics:** MAE / MAPE of trip energy (kWh, L); CO2 error (g/km); zero-shot error on unseen vehicles; calibration (PICP) of prediction intervals; detection latency (ms)\n\n| Variant | Temporal encoder | Spatial mixer | Trust head | Adversarial curriculum |\n|---|---|---|---|---|\n| Full model | ✓ | ✓ | ✓ | ✓ |\n| - trust head | ✓ | ✓ | ✗ | ✓ |\n| - adversarial curriculum | ✓ | ✓ | ✓ | ✗ |\n| - Agent spatial mixer | ✓ | ✗ | ✓ | ✓ |\n| LLM → Transformer encoder | ✗ | ✓ | ✓ | ✓ |\n\n## 7. Today's Top Crawled Papers & Lab Releases\n\n| # | Title | Authors & Lab/University | DOI / arXiv / Blog URL | Code | Why It Matters |\n|---|---|---|---|---|---|\n| 1 | Data center carbon emissions and water consumption in the USA and China: projections and orbital data centers as a mitig | Rishabh Jha, Rohan Jha (UC Berkeley) | [doi:10.3389/frsus.2026.1949280](https://doi.org/10.3389/frsus.2026.1949280) | – | From uc berkeley; touches predictive energy & emissions modeling (score 0.53). |\n| 2 | Mechanistic Interpretability of Antibody Language Models Using SAEs | Rebonto Haque, Oliver M. Turnbull, Anisha Parsan et al. (MIT, University of Oxford) | [doi:10.1093/bioinformatics/btag923](https://doi.org/10.1093/bioinformatics/btag923) | [GitHub](https://github.com/oxpig/plm-sae) | From mit, university of oxford; uses large language model; code released (score 0.50). |\n| 3 | Emotion-linked threshold geometry reveals a process-level misalignment between humans and large language models | Zhen Wu, Haotian Tan, Hao Liu et al. (Microsoft Research) | [doi:10.21203/rs.3.rs-11812030/v1](https://doi.org/10.21203/rs.3.rs-11812030/v1) | – | From microsoft research; uses large language model; touches smart & sustainable transportation (score 0.48). |\n| 4 | PhysCoder: Monocular Video-to-Simulation via Agentic Algorithm Discovery | David Fox, Kevin Qinghong Lin, Raúl Santos‐Rodríguez et al. (University of Oxford) | [doi:10.48550/arxiv.2612.16566](https://arxiv.org/abs/2612.16566) | [GitHub](https://github.com/davidfox-66/PhysCoder) | From university of oxford; uses llm agent; code released (score 0.47). |\n| 5 | MCK Attention: How Agents Interpret and Construct Knowledge | Davide Bragetti, Ada Anastasi, Jiya Manchanda (Anthropic) | [doi:10.5281/zenodo.25108029](https://doi.org/10.5281/zenodo.25108029) | – | From anthropic; uses transformer (score 0.45). |\n| 6 | The First Irreversible Token: Exact Online Rejection for Untrusted LLMs | Leonidas Askianakis (Stanford University) | [doi:10.5281/zenodo.25080931](https://doi.org/10.5281/zenodo.25080931) | – | From stanford university; uses large language model; touches smart & sustainable transportation (score 0.45). |\n| 7 | Bridging deterministic and stochastic scheduling: Learning risk-aware forecast adjustments for PV-BESS operation | Adriano Valle, D. Borello, R. Bessa | [doi:10.1016/j.apenergy.2026.128975](https://www.semanticscholar.org/paper/91ee0ca34dd17caf46a4ad5f3015d5bb31727be4) | – | Uses reinforcement learning; touches ev charging-load forecasting & grid resilience (score 0.42). |\n| 8 | Localized Zincophilicity via Engineered Covalent Triazine Polymers Enables Diffusion‐Constrained Nucleation for Dendrite | Xinliang Fu, Bohao Chen, Shan Chen et al. (University of Oxford) | [doi:10.1002/adfm.80167](https://doi.org/10.1002/adfm.80167) | – | From university of oxford; touches ev charging-load forecasting & grid resilience (score 0.40). |\n| 9 | HESTIA: Storage-Centric Algorithm-Hardware Co-Design for Efficient Query Processing on Homomorphically Encrypted Databas | Mayank Kabra, Harshita Gupta, Phillip Widdowson et al. (ETH Zurich) | [doi:10.48550/arxiv.2612.16627](https://arxiv.org/abs/2612.16627) | – | From eth zurich; touches predictive energy & emissions modeling (score 0.40). |\n| 10 | W–P Oxoanion‐Coupled Amorphous Interphase Suppresses Chemo‐Mechanical Degradation in Ni‐Rich Cathodes | Yumin Lee, Hyuk Choi, Youngmin Kim et al. (MIT) | [doi:10.1002/adfm.80177](https://doi.org/10.1002/adfm.80177) | – | From mit; touches predictive energy & emissions modeling (score 0.40). |\n| 11 | Nonlinear dynamics induced by strong radio-frequency fields in ReBCO high-temperature superconductors | Ankur Dhar, Mitchell Schneider, Emilio Alessandro Nanni et al. (Stanford University) | [doi:10.1103/tjhg-4g8x](https://doi.org/10.1103/tjhg-4g8x) | – | From stanford university; touches smart & sustainable transportation (score 0.39). |\n| 12 | AI-Cyber Kill Planes: A Threat Model for AI-Cyber Threats and Vulnerabilities | Çağatay Yücel, Ioannis Agrafiotis, Nick Moffat et al. (University of Oxford) | [doi:10.1145/3873152](https://doi.org/10.1145/3873152) | – | From university of oxford; touches v2x / cyber-physical security (score 0.39). |\n\n## 8. Trend Radar\n\n- **Emerging keyphrases:** data, video, language, generation, learning, four, llms, question answering, agent, mechanisms, batteries, parameters\n- **Architectures today:** large language model (5), reinforcement learning (2), llm agent (1), transformer (1), multimodal transformer (1)\n- **Threat models today:** –\n- **Datasets mentioned:** –\n- **Cluster** (25 papers): data, video, language, generation, learning, four\n- **Cluster** (3 papers): features\n- **Stated limitations / future-work hooks:**\n  - *PhysCoder: Monocular Video-to-Simulation via Agentic Algorithm Discovery*: \"Hand-designed pipelines are numerically precise but fail to generalise across scenes, whereas agentic approaches can flexibly adapt to individual videos but struggle to set numerical scene values directly, limiting their\"\n  - *HESTIA: Storage-Centric Algorithm-Hardware Co-Design for Efficient Query Process*: \"However, query processing on HE databases suffers from two key limitations.\"\n  - *Do LLMs 'Speak' RTL? A Report on RTL Interpretation and Logic Synthesis Reasonin*: \"This report addresses the lack of understanding of how LLMs reason about RTL constructs.\"\n  - *Ethics of large-scale disease surveillance in the United States*: \"The tension between public health surveillance and individual privacy has intensified dramatically with the emergence of sophisticated digital monitoring technologies, yet the USA lacks a coherent national framework for \"\n- **Ranked cross-domain gaps:**\n  - large language model × Predictive energy & emissions modeling: score 4.035 (5 arch papers, 6 domain papers, 0 at the intersection)\n  - large language model × EV charging-load forecasting & grid resilience: score 3.82 (5 arch papers, 3 domain papers, 0 at the intersection)\n  - multimodal transformer × Predictive energy & emissions modeling: score 3.793 (1 arch papers, 6 domain papers, 0 at the intersection)\n  - multimodal transformer × Smart & sustainable transportation: score 3.729 (1 arch papers, 5 domain papers, 0 at the intersection)\n  - large language model × V2X / cyber-physical security: score 3.6 (5 arch papers, 1 domain papers, 0 at the intersection)\n\n## 9. Copy-Paste LaTeX Publication Outline\n\n```latex\n\\documentclass[journal]{IEEEtran}\n\\usepackage{amsmath,amssymb,booktabs,graphicx,algorithm,algpseudocode,hyperref}\n\\title{ECOSCAN: Attack-Aware LLM-Conditioned Forecasting with Agentic Triage for Vehicle Energy and Emissions under False Data Injection}\n\\author{Author Names\\thanks{Affiliations.}}\n\\begin{document}\n\\maketitle\n\\begin{abstract}\nEnergy and emissions estimates drive eco-routing, fleet electrification and carbon accounting, yet most models are fitted per vehicle type and degrade on unseen routes, weather and drivers. Recent large language model work is aimed at language and generic benchmarks, not at the trip-level energy and CO2 trace under attack. Today's crawl surfaced \"Mechanistic Interpretability of Antibody Language Models Using SAEs\" (MIT), which shows the large language model family moving fast. Of the 26 new papers we screened, none pairs large language models with vehicle energy \\& emissions. We propose ECOSCAN. It couples an LLM-conditioned forecaster, which conditions numeric forecasts on retrieved event descriptions, with a tool-using LLM agent for operator triage that calls forecasting and detection tools, then explains its decision trace to an operator. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses Vehicle Energy Dataset (VED) and eVED (extended VED), compares against Time-Series-Library and Chronos, and reports MAE / MAPE of trip energy (kWh, L) together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\\end{abstract}\n\\begin{IEEEkeywords}\nlarge language model, llm agent, vehicle energy \\& emissions, false data injection, robust forecasting, anomaly detection\n\\end{IEEEkeywords}\n\n\\section{Introduction}\n% Motivation: Predictive energy \\& emissions modeling; gap: large language model x Predictive energy \\& emissions modeling under attack.\n% Contributions (3 bullets): model, trust head + threat model, open benchmark protocol.\nRecent work \\cite{jha2026data,haque2026mechanistic,wu2026emotion,fox2026physcoder,bragetti2026attention} ...\n\n\\section{Related Work}\n\\subsection{Large Language Model for Forecasting}\n\\subsection{Attacks and Defenses in V2X / cyber-physical security}\n\n\\section{Problem Formulation}\n\\begin{align}\n  G_t = (\\mathcal{V}, \\mathcal{E}_t, \\mathbf{A}_t)\\ \\text{dynamic graph of } N=|\\mathcal{V}| \\text{ nodes (stations / vehicles / sensors)} \\\\\n  \\mathbf{X}_{t-L+1:t} \\in \\mathbb{R}^{N \\times L \\times F}\\ \\text{observed history},\\ \\mathbf{Y}_{t+1:t+H} \\in \\mathbb{R}^{N \\times H}\\ \\text{targets} \\\\\n  \\tilde{\\mathbf{X}} = \\mathbf{X} + \\boldsymbol{\\delta},\\ \\|\\boldsymbol{\\delta}\\|_{p} \\le \\epsilon,\\ \\boldsymbol{\\delta} \\in \\Delta_{\\text{threat}}\\ \\text{(adversarial manipulation)} \\\\\n  f_\\theta = h_\\phi \\circ g_\\psi\\ \\text{with temporal encoder } g_\\psi \\text{ and graph mixer } h_\\phi;\\ s_\\omega(\\tilde{\\mathbf{X}}) \\in [0,1]^N\\ \\text{trust scores} \\\\\n  \\min_\\theta \\ \\mathbb{E}_{(\\mathbf{X},\\mathbf{Y})}\\Big[\\max_{\\boldsymbol{\\delta}\\in\\Delta}\\ \\ell\\big(f_\\theta(\\tilde{\\mathbf{X}} \\odot s_\\omega),\\mathbf{Y}\\big)\\Big] + \\lambda\\, \\mathcal{L}_{\\text{detect}}(s_\\omega) \\\\\n\\end{align}\n\n\\section{Method: ECOSCAN}\n\\begin{algorithm}[t]\n\\caption{ECOSCAN training loop}\n\\begin{algorithmic}[1]\n  \\State Ingest: windowed telemetry (trip-level energy and CO2 trace) + road/feeder graph snapshot G\\_t.\n  \\State Temporal encoder: LLM-conditioned forecaster per node (conditions numeric forecasts on retrieved event descriptions).\n  \\State Spatial mixer: tool-using LLM agent for operator triage (calls forecasting and detection tools, then explains its decision trace to an operator).\n  \\State Trust head: residual-consistency scorer s\\_\\omega comparing each node with its graph neighbours and its own forecast residual.\n  \\State Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.\n  \\State Adversarial curriculum: inner maximisation over false data injection, spoofing / sybil with budget \\epsilon ramp.\n  \\State Operator report: forecast, flagged nodes, and an attribution trace per alert.\n\\end{algorithmic}\n\\end{algorithm}\n\n\\section{Experimental Setup}\n% Datasets: Vehicle Energy Dataset (VED); eVED (extended VED); Open Power System Data - time series; VeReMi / VeReMi Extension\n% Baselines: Time-Series-Library; Chronos; ART\n% Metrics: MAE / MAPE of trip energy (kWh, L); CO2 error (g/km); zero-shot error on unseen vehicles; calibration (PICP) of prediction intervals; detection latency (ms)\n\n\\begin{table}[t]\n\\centering\n\\caption{Closest prior work vs.\\ ECOSCAN}\n\\begin{tabular}{p{2.6cm}p{2.6cm}p{2.6cm}}\n\\toprule\nPrior work & What it does & Our difference \\\\\n\\midrule\n    Anomaly Detection And Root-Cause Determination For Automotiv (2025) & Anomaly detection in heavy-duty vehicles (HDVs) is crucial for predictive maintenanceand e & adds false data injection, spoofing / sybil; joint LLM+Agent forecasting with an online tr \\\\\n    Power-Q: A Hybrid Screener-Analyst Framework Using LLM Agent (2026) & This paper presents Power-Q, a hybrid multi-agent framework that combines rule-based anoma & adds false data injection, spoofing / sybil; targets Predictive energy \\& emissions modelin \\\\\n    Ethical and governance challenges of large language models i (2026) & Large Language Models (LLMs) are increasingly used for forecasting, monitoring, diagnostic & adds false data injection, spoofing / sybil; joint LLM+Agent forecasting with an online tr \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}\n\n\\section{Results}\n\\subsection{Clean Accuracy}\n\\subsection{Robustness Under Attack}\n\\subsection{Ablations}\n\n\\section{Discussion and Limitations}\n\\section{Conclusion}\n\\bibliographystyle{IEEEtran}\n\\bibliography{refs}\n\\end{document}\n```\n\n## 10. BibTeX\n\n```bibtex\n@article{jha2026data,\n  title = {{Data center carbon emissions and water consumption in the USA and China: projections and orbital data centers as a mitigation strategy}},\n  author = {Rishabh Jha and Rohan Jha},\n  year = {2026},\n  journal = {Frontiers in Sustainability},\n  doi = {10.3389/frsus.2026.1949280},\n  url = {https://doi.org/10.3389/frsus.2026.1949280}\n}\n\n@article{haque2026mechanistic,\n  title = {{Mechanistic Interpretability of Antibody Language Models Using SAEs}},\n  author = {Rebonto Haque and Oliver M. Turnbull and Anisha Parsan and Nithin Parsan and John Jeongseok Yang and Anna L Beukenhorst and Charlotte Mary Deane},\n  year = {2026},\n  journal = {Bioinformatics},\n  doi = {10.1093/bioinformatics/btag923},\n  url = {https://doi.org/10.1093/bioinformatics/btag923}\n}\n\n@article{wu2026emotion,\n  title = {{Emotion-linked threshold geometry reveals a process-level misalignment between humans and large language models}},\n  author = {Zhen Wu and Haotian Tan and Hao Liu and Yiqing Dai and Shu Yang and Zijie Yu and Dimitar Peshevski and Yu Lei and Yujia Zhou and Mingqing Xiao and Ljupco Kocarev and Kai Du},\n  year = {2026},\n  journal = {Research Square},\n  doi = {10.21203/rs.3.rs-11812030/v1},\n  url = {https://doi.org/10.21203/rs.3.rs-11812030/v1}\n}\n\n@misc{fox2026physcoder,\n  title = {{PhysCoder: Monocular Video-to-Simulation via Agentic Algorithm Discovery}},\n  author = {David Fox and Kevin Qinghong Lin and Raúl Santos‐Rodríguez and Mauro Comi and Philip H. S. Torr and Mengyue Yang},\n  year = {2026},\n  eprint = {2612.16566},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.16566},\n  url = {https://arxiv.org/abs/2612.16566}\n}\n\n@article{bragetti2026attention,\n  title = {{MCK Attention: How Agents Interpret and Construct Knowledge}},\n  author = {Davide Bragetti and Ada Anastasi and Jiya Manchanda},\n  year = {2026},\n  journal = {Zenodo (CERN European Organization for Nuclear Research)},\n  doi = {10.5281/zenodo.25108029},\n  url = {https://doi.org/10.5281/zenodo.25108029}\n}\n\n@article{askianakis2026first,\n  title = {{The First Irreversible Token: Exact Online Rejection for Untrusted LLMs}},\n  author = {Leonidas Askianakis},\n  year = {2026},\n  journal = {Zenodo (CERN European Organization for Nuclear Research)},\n  doi = {10.5281/zenodo.25080931},\n  url = {https://doi.org/10.5281/zenodo.25080931}\n}\n\n@article{valle2027bridging,\n  title = {{Bridging deterministic and stochastic scheduling: Learning risk-aware forecast adjustments for PV-BESS operation}},\n  author = {Adriano Valle and D. Borello and R. Bessa},\n  year = {2027},\n  journal = {Applied Energy},\n  doi = {10.1016/j.apenergy.2026.128975},\n  url = {https://www.semanticscholar.org/paper/91ee0ca34dd17caf46a4ad5f3015d5bb31727be4}\n}\n\n@article{fu2026localized,\n  title = {{Localized Zincophilicity via Engineered Covalent Triazine Polymers Enables Diffusion‐Constrained Nucleation for Dendrite‐Free Zinc Metal Batteries}},\n  author = {Xinliang Fu and Bohao Chen and Shan Chen and Yini Zhu and Hanmei Jiang and Yingsheng Xu and Tong Zhou and Jiangbo Chen and Jiaxin Yuan and Yong Hui Zheng and Yu Wang and Zeyu Sun and others},\n  year = {2026},\n  journal = {Advanced Functional Materials},\n  doi = {10.1002/adfm.80167},\n  url = {https://doi.org/10.1002/adfm.80167}\n}\n\n@misc{kabra2026hestia,\n  title = {{HESTIA: Storage-Centric Algorithm-Hardware Co-Design for Efficient Query Processing on Homomorphically Encrypted Databases}},\n  author = {Mayank Kabra and Harshita Gupta and Phillip Widdowson and Eirini Tzermpou and Rakesh Nadig and Ataberk Olgun and Rakesh Kumar and Onur Mutlu},\n  year = {2026},\n  eprint = {2612.16627},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.16627},\n  url = {https://arxiv.org/abs/2612.16627}\n}\n\n@article{lee2026oxoanion,\n  title = {{W–P Oxoanion‐Coupled Amorphous Interphase Suppresses Chemo‐Mechanical Degradation in Ni‐Rich Cathodes}},\n  author = {Yumin Lee and Hyuk Choi and Youngmin Kim and Jieun Kim and Minkyung Kim and Dongsoo Lee and Junghyun Choi and Daiha Shin and Nam V. Tran and Ju Li and Shuzhou Li and Moonsu Yoon},\n  year = {2026},\n  journal = {Advanced Functional Materials},\n  doi = {10.1002/adfm.80177},\n  url = {https://doi.org/10.1002/adfm.80177}\n}\n\n@article{dhar2026nonlinear,\n  title = {{Nonlinear dynamics induced by strong radio-frequency fields in ReBCO high-temperature superconductors}},\n  author = {Ankur Dhar and Mitchell Schneider and Emilio Alessandro Nanni and J. Golm and Patrick Krkotić and Walter Wuensch and S. Calatroni and N. Lamas and Teresa Puig and J. Gutierrez},\n  year = {2026},\n  journal = {Physical Review Accelerators and Beams},\n  doi = {10.1103/tjhg-4g8x},\n  url = {https://doi.org/10.1103/tjhg-4g8x}\n}\n\n@article{ycel2026cyber,\n  title = {{AI-Cyber Kill Planes: A Threat Model for AI-Cyber Threats and Vulnerabilities}},\n  author = {Çağatay Yücel and Ioannis Agrafiotis and Nick Moffat and Ahmed M. Salman and Louise Axon and Michael H. Goldsmith and Sadie Creese},\n  year = {2026},\n  journal = {Digital Threats Research and Practice},\n  doi = {10.1145/3873152},\n  url = {https://doi.org/10.1145/3873152}\n}\n\n@misc{mumcuolu2025anomaly,\n  title = {{Anomaly Detection And Root-Cause Determination For Automotive Applications Using Deep Learning And XAI Models}},\n  author = {Mehmet Emin Mumcuoğlu},\n  year = {2025},\n  howpublished = {Sabanci University},\n  url = {https://research.sabanciuniv.edu/id/eprint/53593/1/10738637.pdf}\n}\n\n@article{amjad2026power,\n  title = {{Power-Q: A Hybrid Screener-Analyst Framework Using LLM Agents for Real-Time Grid Monitoring and Diagnostics}},\n  author = {Furqan Amjad and Tarmo Korõtko and Argo Rosin},\n  year = {2026},\n  journal = {IEEE Access},\n  doi = {10.1109/access.2026.3683539},\n  url = {https://doi.org/10.1109/access.2026.3683539}\n}\n\n@article{sulaima2026ethical,\n  title = {{Ethical and governance challenges of large language models in power and energy systems: a review and framework for responsible AI deployment}},\n  author = {Mohamad Fani Sulaima and Sunny Arora and Ondřej Krejcar and Lukáš Herout and Hamidreza Namazi},\n  year = {2026},\n  journal = {Energy Nexus},\n  doi = {10.1016/j.nexus.2026.100869},\n  url = {https://doi.org/10.1016/j.nexus.2026.100869}\n}\n```\n\n---\nMachine-readable handoff: [`state/latest_plan.json`](https://raw.githubusercontent.com/faysalchowdhoury/scholar-radar/main/state/latest_plan.json). Figures/tables → `scholar-viz`; prose refinement → `scholar-humanize`.\n",
  "latest_plan": {
-  "date": "2026-12-12",
-  "title": "ECOSCAN: Attack-Aware Foundation-Model Forecasting with Language-Model Context for Network Traffic under Prompt Injection",
+  "date": "2026-12-13",
+  "title": "ECOSCAN: Attack-Aware LLM-Conditioned Forecasting with Agentic Triage for Vehicle Energy and Emissions under False Data Injection",
   "venues": [
+   "Applied Energy",
    "IEEE T-ITS",
-   "KDD",
-   "NeurIPS",
-   "Transportation Research Part C",
+   "Transportation Research Part D",
+   "NeurIPS (Datasets & Benchmarks)",
    "IEEE S&P",
    "ACM CCS"
   ],
-  "abstract": "Road-network forecasting models are evaluated on a handful of small benchmarks and break when sensors churn, the graph changes, or the model must transfer to a new city. Recent foundation model work is aimed at language and generic benchmarks, not at the sensor-level traffic state under attack. Today's crawl surfaced \"ASAP-3R: Towards Training-Free Extreme Sparsity in Geometric Foundation Models\" (Carnegie Mellon University), which shows the foundation model family moving fast. Of the 79 new papers we screened, none pairs foundation models with network traffic. We propose ECOSCAN. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with prompt injection / jailbreak and intrusion perturbations drawn from an explicit threat model. The protocol uses METR-LA / PEMS-BAY and LargeST, compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15/30/60 min together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.",
+  "abstract": "Energy and emissions estimates drive eco-routing, fleet electrification and carbon accounting, yet most models are fitted per vehicle type and degrade on unseen routes, weather and drivers. Recent large language model work is aimed at language and generic benchmarks, not at the trip-level energy and CO2 trace under attack. Today's crawl surfaced \"Mechanistic Interpretability of Antibody Language Models Using SAEs\" (MIT), which shows the large language model family moving fast. Of the 26 new papers we screened, none pairs large language models with vehicle energy & emissions. We propose ECOSCAN. It couples an LLM-conditioned forecaster, which conditions numeric forecasts on retrieved event descriptions, with a tool-using LLM agent for operator triage that calls forecasting and detection tools, then explains its decision trace to an operator. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses Vehicle Energy Dataset (VED) and eVED (extended VED), compares against Time-Series-Library and Chronos, and reports MAE / MAPE of trip energy (kWh, L) together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.",
   "keywords": [
-   "foundation model",
    "large language model",
-   "network traffic",
-   "prompt injection",
+   "llm agent",
+   "vehicle energy & emissions",
+   "false data injection",
    "robust forecasting",
    "anomaly detection"
   ],
   "novelty": {
    "mode": "live",
-   "query": "foundation model large language model network traffic prompt injection robust forecasting anomaly detection",
-   "candidates_considered": 14,
+   "query": "large language model llm agent vehicle energy & emissions false data injection robust forecasting anomaly detection",
+   "candidates_considered": 15,
    "closest": [
     {
-     "title": "An Empirical Evaluation of Prompt Injection Detection and Refusal-Usefulness Tradeoffs Using the deepset/prompt-injections Dataset",
+     "title": "Anomaly Detection And Root-Cause Determination For Automotive Applications Using Deep Learning And XAI Models",
      "year": "2025",
-     "url": "https://doi.org/10.63575/cia.2025.30205",
+     "url": "https://research.sabanciuniv.edu/id/eprint/53593/1/10738637.pdf",
      "authors": [
-      "Daniel Brooks",
-      "Samuel Turner"
-     ],
-     "doi": "10.63575/cia.2025.30205",
-     "venue": "Journal of Computing Innovations and Applications",
-     "what_it_does": "Prompt injection is a leading security risk for large language model (LLM) applications because adversaries can embed instructions that override system intent, exfiltrate hidden prompts, or trigger unsafe tool use",
-     "gap": "No stated limitation; method uses large language model, llm agent",
-     "our_difference": "adds foundation model, intrusion; targets Smart & sustainable transportation; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model",
-     "similarity": 0.048,
-     "novelty_distance": 0.952
-    },
-    {
-     "title": "A Survey of Deep Learning and Foundation Models for Time Series Forecasting",
-     "year": "2024",
-     "url": "http://arxiv.org/abs/2401.13912",
-     "authors": [
-      "John Arthur Miller",
-      "Mohammed Aldosari",
-      "Farah Saeed",
-      "Nasid Habib Barna",
-      "Subas Rana",
-      "Ismailcem Budak Arpinar"
-     ],
-     "doi": "10.48550/arxiv.2401.13912",
-     "venue": "arXiv",
-     "what_it_does": "Deep Learning has been successfully applied to many application domains, yet its advantages have been slow to emerge for time series forecasting",
-     "gap": "No stated limitation; method uses foundation model, graph neural network, large language model, transformer",
-     "our_difference": "adds intrusion, prompt injection / jailbreak; targets Smart & sustainable transportation; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model",
-     "similarity": 0.035,
-     "novelty_distance": 0.965
-    },
-    {
-     "title": "Large Language Model-Driven Federated Learning Framework for Adaptive Traffic Forecasting in Next-Generation Wireless Networks",
-     "year": "2026",
-     "url": "https://www.jaair.org/index.php/home/article/view/126",
-     "authors": [
-      "Jerome C. Phillips",
-      "Arthur Ortega",
-      "Matteo M. Reed"
+      "Mehmet Emin Mumcuoğlu"
      ],
      "doi": "",
-     "venue": "Journal of Advanced Artificial Intelligence Research",
-     "what_it_does": "Next-generation wireless networks will operate in highly dynamic, heterogeneous, and ultra-dense environments that demand real-time traffic forecasting for resource allocation, energy optimization, and quality-of-servic…",
-     "gap": "No stated limitation; method uses federated learning, large language model, multimodal transformer",
-     "our_difference": "adds foundation model, intrusion, prompt injection / jailbreak; targets Smart & sustainable transportation; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model",
-     "similarity": 0.034,
-     "novelty_distance": 0.966
+     "venue": "Sabanci University",
+     "what_it_does": "Anomaly detection in heavy-duty vehicles (HDVs) is crucial for predictive maintenanceand efficient fleet management, yet it poses considerable challenges due to thecomplex interplay between mechanical systems, diverse o…",
+     "gap": "Excessive fuel consumptionsignificantly impacts operational efficiency and regulatory compliance, whereasAPS failures frequently result in costly breakdowns and downtime.",
+     "our_difference": "adds false data injection, spoofing / sybil; joint LLM+Agent forecasting with an online trust head trained against an explicit threat model",
+     "similarity": 0.039,
+     "novelty_distance": 0.961
+    },
+    {
+     "title": "Power-Q: A Hybrid Screener-Analyst Framework Using LLM Agents for Real-Time Grid Monitoring and Diagnostics",
+     "year": "2026",
+     "url": "https://doi.org/10.1109/access.2026.3683539",
+     "authors": [
+      "Furqan Amjad",
+      "Tarmo Korõtko",
+      "Argo Rosin"
+     ],
+     "doi": "10.1109/access.2026.3683539",
+     "venue": "IEEE Access",
+     "what_it_does": "This paper presents Power-Q, a hybrid multi-agent framework that combines rule-based anomaly screening with Large Language Model (LLM)-driven analytical agents to deliver explainable, near real-time supervisory insights…",
+     "gap": "No stated limitation; method uses large language model, llm agent",
+     "our_difference": "adds false data injection, spoofing / sybil; targets Predictive energy & emissions modeling; joint LLM+Agent forecasting with an online trust head trained against an explicit threat model",
+     "similarity": 0.037,
+     "novelty_distance": 0.963
+    },
+    {
+     "title": "Ethical and governance challenges of large language models in power and energy systems: a review and framework for responsible AI deployment",
+     "year": "2026",
+     "url": "https://doi.org/10.1016/j.nexus.2026.100869",
+     "authors": [
+      "Mohamad Fani Sulaima",
+      "Sunny Arora",
+      "Ondřej Krejcar",
+      "Lukáš Herout",
+      "Hamidreza Namazi"
+     ],
+     "doi": "10.1016/j.nexus.2026.100869",
+     "venue": "Energy Nexus",
+     "what_it_does": "Large Language Models (LLMs) are increasingly used for forecasting, monitoring, diagnostics, predictive maintenance, and decision support in power and energy systems, yet their deployment in safety-critical infrastructu…",
+     "gap": "No stated limitation; method uses large language model, llm agent, multimodal transformer, retrieval-augmented generation",
+     "our_difference": "adds false data injection, spoofing / sybil; joint LLM+Agent forecasting with an online trust head trained against an explicit threat model",
+     "similarity": 0.029,
+     "novelty_distance": 0.971
     }
    ],
-   "min_novelty_distance": 0.952,
+   "min_novelty_distance": 0.961,
    "verdict": "clear"
   }
  },
  "ideas": [
+  {
+   "date": "2026-12-13",
+   "title": "ECOSCAN: Attack-Aware LLM-Conditioned Forecasting with Agentic Triage for Vehicle Energy and Emissions under False Data Injection",
+   "venues": [
+    "Applied Energy",
+    "IEEE T-ITS",
+    "Transportation Research Part D",
+    "NeurIPS (Datasets & Benchmarks)",
+    "IEEE S&P",
+    "ACM CCS"
+   ],
+   "abstract": "Energy and emissions estimates drive eco-routing, fleet electrification and carbon accounting, yet most models are fitted per vehicle type and degrade on unseen routes, weather and drivers. Recent large language model work is aimed at language and generic benchmarks, not at the trip-level energy and CO2 trace under attack. Today's crawl surfaced \"Mechanistic Interpretability of Antibody Language Models Using SAEs\" (MIT), which shows the large language model family moving fast. Of the 26 new papers we screened, none pairs large language models with vehicle energy & emissions. We propose ECOSCAN. It couples an LLM-conditioned forecaster, which conditions numeric forecasts on retrieved event descriptions, with a tool-using LLM agent for operator triage that calls forecasting and detection tools, then explains its decision trace to an operator. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with false data injection and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses Vehicle Energy Dataset (VED) and eVED (extended VED), compares against Time-Series-Library and Chronos, and reports MAE / MAPE of trip energy (kWh, L) together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.",
+   "keywords": [
+    "large language model",
+    "llm agent",
+    "vehicle energy & emissions",
+    "false data injection",
+    "robust forecasting",
+    "anomaly detection"
+   ],
+   "architecture": "large language model",
+   "domain": "Predictive energy & emissions modeling",
+   "gap_score": 4.035,
+   "min_novelty_distance": 0.961,
+   "novelty_verdict": "clear",
+   "top_papers": [
+    {
+     "id": "doi:10.3389/frsus.2026.1949280",
+     "title": "Data center carbon emissions and water consumption in the USA and China: projections and orbital data centers as a mitigation strategy",
+     "url": "https://doi.org/10.3389/frsus.2026.1949280",
+     "labs": [
+      "UC Berkeley"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.721,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.581,
+      "composite": 0.533
+     }
+    },
+    {
+     "id": "doi:10.1093/bioinformatics/btag923",
+     "title": "Mechanistic Interpretability of Antibody Language Models Using SAEs",
+     "url": "https://doi.org/10.1093/bioinformatics/btag923",
+     "labs": [
+      "MIT",
+      "University of Oxford"
+     ],
+     "code_links": [
+      "https://github.com/oxpig/plm-sae"
+     ],
+     "scores": {
+      "novelty": 0.966,
+      "momentum": 0.739,
+      "reproducibility": 0.6,
+      "alignment": 0.048,
+      "composite": 0.498
+     }
+    },
+    {
+     "id": "doi:10.21203/rs.3.rs-11812030/v1",
+     "title": "Emotion-linked threshold geometry reveals a process-level misalignment between humans and large language models",
+     "url": "https://doi.org/10.21203/rs.3.rs-11812030/v1",
+     "labs": [
+      "Microsoft Research"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.971,
+      "momentum": 0.8,
+      "reproducibility": 0,
+      "alignment": 0.185,
+      "composite": 0.477
+     }
+    },
+    {
+     "id": "doi:10.48550/arxiv.2612.16566",
+     "title": "PhysCoder: Monocular Video-to-Simulation via Agentic Algorithm Discovery",
+     "url": "https://arxiv.org/abs/2612.16566",
+     "labs": [
+      "University of Oxford"
+     ],
+     "code_links": [
+      "https://github.com/davidfox-66/PhysCoder"
+     ],
+     "scores": {
+      "novelty": 0.982,
+      "momentum": 0.6,
+      "reproducibility": 0.6,
+      "alignment": 0.025,
+      "composite": 0.465
+     }
+    },
+    {
+     "id": "doi:10.5281/zenodo.25108029",
+     "title": "MCK Attention: How Agents Interpret and Construct Knowledge",
+     "url": "https://doi.org/10.5281/zenodo.25108029",
+     "labs": [
+      "Anthropic"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.971,
+      "momentum": 0.8,
+      "reproducibility": 0,
+      "alignment": 0.118,
+      "composite": 0.45
+     }
+    },
+    {
+     "id": "doi:10.5281/zenodo.25080931",
+     "title": "The First Irreversible Token: Exact Online Rejection for Untrusted LLMs",
+     "url": "https://doi.org/10.5281/zenodo.25080931",
+     "labs": [
+      "Stanford University"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.982,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.208,
+      "composite": 0.449
+     }
+    },
+    {
+     "id": "doi:10.1016/j.apenergy.2026.128975",
+     "title": "Bridging deterministic and stochastic scheduling: Learning risk-aware forecast adjustments for PV-BESS operation",
+     "url": "https://www.semanticscholar.org/paper/91ee0ca34dd17caf46a4ad5f3015d5bb31727be4",
+     "labs": [],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.729,
+      "momentum": 0.0,
+      "reproducibility": 0,
+      "alignment": 0.604,
+      "composite": 0.424
+     }
+    },
+    {
+     "id": "doi:10.1002/adfm.80167",
+     "title": "Localized Zincophilicity via Engineered Covalent Triazine Polymers Enables Diffusion‐Constrained Nucleation for Dendrite‐Free Zinc Metal Batteries",
+     "url": "https://doi.org/10.1002/adfm.80167",
+     "labs": [
+      "University of Oxford"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.721,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.254,
+      "composite": 0.402
+     }
+    },
+    {
+     "id": "doi:10.48550/arxiv.2612.16627",
+     "title": "HESTIA: Storage-Centric Algorithm-Hardware Co-Design for Efficient Query Processing on Homomorphically Encrypted Databases",
+     "url": "https://arxiv.org/abs/2612.16627",
+     "labs": [
+      "ETH Zurich"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.75,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.237,
+      "composite": 0.402
+     }
+    },
+    {
+     "id": "doi:10.1002/adfm.80177",
+     "title": "W–P Oxoanion‐Coupled Amorphous Interphase Suppresses Chemo‐Mechanical Degradation in Ni‐Rich Cathodes",
+     "url": "https://doi.org/10.1002/adfm.80177",
+     "labs": [
+      "MIT"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.729,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.238,
+      "composite": 0.397
+     }
+    },
+    {
+     "id": "doi:10.1103/tjhg-4g8x",
+     "title": "Nonlinear dynamics induced by strong radio-frequency fields in ReBCO high-temperature superconductors",
+     "url": "https://doi.org/10.1103/tjhg-4g8x",
+     "labs": [
+      "Stanford University"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.721,
+      "momentum": 0.669,
+      "reproducibility": 0,
+      "alignment": 0.189,
+      "composite": 0.39
+     }
+    },
+    {
+     "id": "doi:10.1145/3873152",
+     "title": "AI-Cyber Kill Planes: A Threat Model for AI-Cyber Threats and Vulnerabilities",
+     "url": "https://doi.org/10.1145/3873152",
+     "labs": [
+      "University of Oxford"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.75,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.2,
+      "composite": 0.388
+     }
+    }
+   ]
+  },
   {
    "date": "2026-12-12",
    "title": "ECOSCAN: Attack-Aware Foundation-Model Forecasting with Language-Model Context for Network Traffic under Prompt Injection",
@@ -3166,6 +3387,213 @@
   }
  ],
  "papers": [
+  {
+   "id": "doi:10.1145/3873152",
+   "title": "AI-Cyber Kill Planes: A Threat Model for AI-Cyber Threats and Vulnerabilities",
+   "url": "https://doi.org/10.1145/3873152",
+   "labs": [
+    "University of Oxford"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.75,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.2,
+    "composite": 0.388
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.1103/tjhg-4g8x",
+   "title": "Nonlinear dynamics induced by strong radio-frequency fields in ReBCO high-temperature superconductors",
+   "url": "https://doi.org/10.1103/tjhg-4g8x",
+   "labs": [
+    "Stanford University"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.721,
+    "momentum": 0.669,
+    "reproducibility": 0,
+    "alignment": 0.189,
+    "composite": 0.39
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.1002/adfm.80177",
+   "title": "W–P Oxoanion‐Coupled Amorphous Interphase Suppresses Chemo‐Mechanical Degradation in Ni‐Rich Cathodes",
+   "url": "https://doi.org/10.1002/adfm.80177",
+   "labs": [
+    "MIT"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.729,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.238,
+    "composite": 0.397
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.48550/arxiv.2612.16627",
+   "title": "HESTIA: Storage-Centric Algorithm-Hardware Co-Design for Efficient Query Processing on Homomorphically Encrypted Databases",
+   "url": "https://arxiv.org/abs/2612.16627",
+   "labs": [
+    "ETH Zurich"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.75,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.237,
+    "composite": 0.402
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.1002/adfm.80167",
+   "title": "Localized Zincophilicity via Engineered Covalent Triazine Polymers Enables Diffusion‐Constrained Nucleation for Dendrite‐Free Zinc Metal Batteries",
+   "url": "https://doi.org/10.1002/adfm.80167",
+   "labs": [
+    "University of Oxford"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.721,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.254,
+    "composite": 0.402
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.1016/j.apenergy.2026.128975",
+   "title": "Bridging deterministic and stochastic scheduling: Learning risk-aware forecast adjustments for PV-BESS operation",
+   "url": "https://www.semanticscholar.org/paper/91ee0ca34dd17caf46a4ad5f3015d5bb31727be4",
+   "labs": [],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.729,
+    "momentum": 0.0,
+    "reproducibility": 0,
+    "alignment": 0.604,
+    "composite": 0.424
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.5281/zenodo.25080931",
+   "title": "The First Irreversible Token: Exact Online Rejection for Untrusted LLMs",
+   "url": "https://doi.org/10.5281/zenodo.25080931",
+   "labs": [
+    "Stanford University"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.982,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.208,
+    "composite": 0.449
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.5281/zenodo.25108029",
+   "title": "MCK Attention: How Agents Interpret and Construct Knowledge",
+   "url": "https://doi.org/10.5281/zenodo.25108029",
+   "labs": [
+    "Anthropic"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.971,
+    "momentum": 0.8,
+    "reproducibility": 0,
+    "alignment": 0.118,
+    "composite": 0.45
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.48550/arxiv.2612.16566",
+   "title": "PhysCoder: Monocular Video-to-Simulation via Agentic Algorithm Discovery",
+   "url": "https://arxiv.org/abs/2612.16566",
+   "labs": [
+    "University of Oxford"
+   ],
+   "code_links": [
+    "https://github.com/davidfox-66/PhysCoder"
+   ],
+   "scores": {
+    "novelty": 0.982,
+    "momentum": 0.6,
+    "reproducibility": 0.6,
+    "alignment": 0.025,
+    "composite": 0.465
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.21203/rs.3.rs-11812030/v1",
+   "title": "Emotion-linked threshold geometry reveals a process-level misalignment between humans and large language models",
+   "url": "https://doi.org/10.21203/rs.3.rs-11812030/v1",
+   "labs": [
+    "Microsoft Research"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.971,
+    "momentum": 0.8,
+    "reproducibility": 0,
+    "alignment": 0.185,
+    "composite": 0.477
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.1093/bioinformatics/btag923",
+   "title": "Mechanistic Interpretability of Antibody Language Models Using SAEs",
+   "url": "https://doi.org/10.1093/bioinformatics/btag923",
+   "labs": [
+    "MIT",
+    "University of Oxford"
+   ],
+   "code_links": [
+    "https://github.com/oxpig/plm-sae"
+   ],
+   "scores": {
+    "novelty": 0.966,
+    "momentum": 0.739,
+    "reproducibility": 0.6,
+    "alignment": 0.048,
+    "composite": 0.498
+   },
+   "date": "2026-12-13"
+  },
+  {
+   "id": "doi:10.3389/frsus.2026.1949280",
+   "title": "Data center carbon emissions and water consumption in the USA and China: projections and orbital data centers as a mitigation strategy",
+   "url": "https://doi.org/10.3389/frsus.2026.1949280",
+   "labs": [
+    "UC Berkeley"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.721,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.581,
+    "composite": 0.533
+   },
+   "date": "2026-12-13"
+  },
   {
    "id": "arxiv:2612.15964",
    "title": "BAE: Machine Translation Evaluation Beyond Semantic Adequacy",
@@ -6592,6 +7020,46 @@
    "new_papers": 79,
    "crawled": 488,
    "seconds": 9.32,
+   "novelty_mode": "live",
+   "llm_used": false,
+   "emailed": true,
+   "email_error": null,
+   "analysis_backend": "numpy"
+  },
+  {
+   "timestamp": "2026-12-13T04:39:35+00:00",
+   "date": "2026-12-13",
+   "source": "auto",
+   "sources": {
+    "openalex": {
+     "count": 86,
+     "error": null,
+     "seconds": 0.68
+    },
+    "arxiv": {
+     "count": 200,
+     "error": null,
+     "seconds": 4.09
+    },
+    "semantic_scholar": {
+     "count": 100,
+     "error": null,
+     "seconds": 4.27
+    },
+    "crossref": {
+     "count": 50,
+     "error": null,
+     "seconds": 0.36
+    },
+    "rss": {
+     "count": 15,
+     "error": null,
+     "seconds": 2.5
+    }
+   },
+   "new_papers": 26,
+   "crawled": 420,
+   "seconds": 4.93,
    "novelty_mode": "live",
    "llm_used": false,
    "emailed": true,
