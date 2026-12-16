@@ -1,101 +1,324 @@
 {
  "repo": "faysalchowdhoury/scholar-radar",
  "stats": {
-  "papers_tracked": 2968,
-  "ideas_generated": 20,
+  "papers_tracked": 3080,
+  "ideas_generated": 21,
   "last_run_date": "2026-12-16",
-  "new_papers_today": 201,
-  "crawled_today": 404,
-  "with_code_today": 24,
-  "lab_affiliated_today": 10,
-  "top_gap": "state space model x V2X / cyber-physical security",
+  "new_papers_today": 112,
+  "crawled_today": 514,
+  "with_code_today": 2,
+  "lab_affiliated_today": 104,
+  "top_gap": "foundation model x EV charging-load forecasting & grid resilience",
   "novelty_verdict": "clear",
-  "run_seconds": 5.75,
+  "run_seconds": 4.97,
   "version": "0.1.0"
  },
- "latest_brief_md": "# Scholar Radar Daily Brief: 2026-12-16\n\n> 201 new works screened (openalex: 55, arxiv: 200, semantic_scholar: 100, crossref: 50, rss: 22). Profile: *ML for Smart & Sustainable Transportation and Grid-Interactive Cyber-Physical Systems*. Gap selected: **state space model × V2X / cyber-physical security** (gap score 5.539).\n\n## 1. Working Title & Target Venues\n\n**BEACONGUARD: Attack-Aware State-Space Forecasting with Language-Model Context for V2X Safety Messages under Prompt Injection**\n\nTarget venues: IEEE S&P, ACM CCS, NDSS, IEEE T-ITS, IEEE Transactions on Smart Grid\n\n## 2. Structured Abstract Draft\n\n- **Background.** Cooperative driving depends on beacons that any compromised on-board unit can falsify. Detectors trained on fixed attack catalogues miss coordinated or slowly drifting attacks, and they rarely run within the latency budget of a safety application.\n- **Gap.** Recent state space model work is aimed at language and generic benchmarks, not at the basic safety message stream under attack. Today's crawl surfaced \"Observation-Adaptive Spatiotemporal Positional Encoding: A State-Space Perspective\", which shows the state space model family moving fast. Of the 201 new papers we screened, none pairs state space models with V2X security.\n- **Method.** We propose BEACONGUARD. It couples a selective state-space (Mamba-style) encoder, which scans long histories in linear time with input-dependent state transitions, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with prompt injection / jailbreak and spoofing / sybil perturbations drawn from an explicit threat model.\n- **Evaluation.** The protocol uses VeReMi / VeReMi Extension and Car-Hacking Dataset (HCRL), compares against Mamba, S4 and PatchTST, and reports F1 / AUROC per attack class together with CRPS for probabilistic forecasts.\n- **Contribution.** If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\n**Full paragraph:**\n\nCooperative driving depends on beacons that any compromised on-board unit can falsify. Detectors trained on fixed attack catalogues miss coordinated or slowly drifting attacks, and they rarely run within the latency budget of a safety application. Recent state space model work is aimed at language and generic benchmarks, not at the basic safety message stream under attack. Today's crawl surfaced \"Observation-Adaptive Spatiotemporal Positional Encoding: A State-Space Perspective\", which shows the state space model family moving fast. Of the 201 new papers we screened, none pairs state space models with V2X security. We propose BEACONGUARD. It couples a selective state-space (Mamba-style) encoder, which scans long histories in linear time with input-dependent state transitions, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with prompt injection / jailbreak and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses VeReMi / VeReMi Extension and Car-Hacking Dataset (HCRL), compares against Mamba, S4 and PatchTST, and reports F1 / AUROC per attack class together with CRPS for probabilistic forecasts. If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\n*Keywords:* state space model, large language model, V2X security, prompt injection, robust forecasting, anomaly detection\n\n## 3. Problem Statement & Notation\n\nGiven a dynamic graph $G_t$ and a possibly manipulated history $\\tilde{X}$, learn $f_\\theta$ that forecasts basic safety message stream over horizon $H$ while producing per-node trust scores $s_\\omega$, such that worst-case error under the threat set $\\Delta$ stays within a factor $(1+\\kappa)$ of clean error and detection latency stays below a safety budget $\\tau$.\n\n```latex\nG_t = (\\mathcal{V}, \\mathcal{E}_t, \\mathbf{A}_t)\\ \\text{dynamic graph of } N=|\\mathcal{V}| \\text{ nodes (stations / vehicles / sensors)}\n\\mathbf{X}_{t-L+1:t} \\in \\mathbb{R}^{N \\times L \\times F}\\ \\text{observed history},\\ \\mathbf{Y}_{t+1:t+H} \\in \\mathbb{R}^{N \\times H}\\ \\text{targets}\n\\tilde{\\mathbf{X}} = \\mathbf{X} + \\boldsymbol{\\delta},\\ \\|\\boldsymbol{\\delta}\\|_{p} \\le \\epsilon,\\ \\boldsymbol{\\delta} \\in \\Delta_{\\text{threat}}\\ \\text{(adversarial manipulation)}\nf_\\theta = h_\\phi \\circ g_\\psi\\ \\text{with temporal encoder } g_\\psi \\text{ and graph mixer } h_\\phi;\\ s_\\omega(\\tilde{\\mathbf{X}}) \\in [0,1]^N\\ \\text{trust scores}\n\\min_\\theta \\ \\mathbb{E}_{(\\mathbf{X},\\mathbf{Y})}\\Big[\\max_{\\boldsymbol{\\delta}\\in\\Delta}\\ \\ell\\big(f_\\theta(\\tilde{\\mathbf{X}} \\odot s_\\omega),\\mathbf{Y}\\big)\\Big] + \\lambda\\, \\mathcal{L}_{\\text{detect}}(s_\\omega)\n```\n\n## 4. Proposed System Architecture / Algorithm Pipeline\n\n1. Ingest: windowed telemetry (basic safety message stream) + road/feeder graph snapshot $G_t$.\n2. Temporal encoder: selective state-space (Mamba-style) encoder per node (scans long histories in linear time with input-dependent state transitions).\n3. Spatial mixer: LLM-conditioned forecaster (conditions numeric forecasts on retrieved event descriptions).\n4. Trust head: residual-consistency scorer $s_\\omega$ comparing each node with its graph neighbours and its own forecast residual.\n5. Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.\n6. Adversarial curriculum: inner maximisation over prompt injection / jailbreak, spoofing / sybil with budget $\\epsilon$ ramp.\n7. Operator report: forecast, flagged nodes, and an attribution trace per alert.\n\n```text\ntelemetry + G_t ──► temporal encoder ──► spatial mixer ──► trust head ──► gated quantile forecast\n                          ▲                                   │\n                          └──── adversarial curriculum ◄──────┘ (inner max over threat set Δ)\n```\n\n## 5. Novelty Differentiation Table\n\nReverse-literature check (live, query: `state space model large language model V2X security prompt injection robust forecasting anomaly detection`, 14 candidates). Minimum novelty distance: **0.971** → clear.\n\n| # | Closest Prior Work | What It Does | Stated Gap | Our Proposed Method | Novelty Distance |\n|---|---|---|---|---|---|\n| 1 | [An Inline Control Architecture for Language Models in Intelligent Transportation Systems](https://arxiv.org/abs/2608.04065) (2026) | Vehicle-to-everything (V2X) systems increasingly incorporate large language models (LLMs) for semantic tasks such as message summarization, operator assistance, and decision support at roadside units and edge nodes | No stated limitation; method uses large language model | adds state space model, prompt injection / jailbreak, spoofing / sybil; joint SSM+LLM forecasting with an online trust head trained against an explicit threat model | 0.971 |\n| 2 | [Ensemble Learning Framework for Anomaly Detection in Autonomous Driving Systems](https://doi.org/10.3390/s25165105) (2025) | The inherent limitations of individual AI models underscore the need for robust anomaly detection techniques for securing autonomous driving systems | The inherent limitations of individual AI models underscore the need for robust anomaly detection techniques for securing autonomous driving systems. | adds large language model, state space model, prompt injection / jailbreak; targets V2X / cyber-physical security; joint SSM+LLM forecasting with an online trust head trained against an explicit threat model | 0.972 |\n| 3 | [LLM and AI Agents for Autonomous Systems: A Survey of Applications, Datasets, and Security](https://doi.org/10.1109/ojits.2026.3665677) (2026) | The rapid integration of Large Language Models (LLMs) into autonomous systems marks a significant transition from modular, rule-based approaches to reasoning-driven, agent-based, and multimodal intelligence | No stated limitation; method uses large language model, llm agent, multimodal transformer | adds state space model, spoofing / sybil; joint SSM+LLM forecasting with an online trust head trained against an explicit threat model | 0.975 |\n\n## 6. Datasets, Baselines, Metrics & Ablation Matrix\n\n**Open datasets / simulators**\n\n- [VeReMi / VeReMi Extension](https://veremi-dataset.github.io/): V2X misbehavior (position/speed falsification, Sybil, DoS)\n- [Car-Hacking Dataset (HCRL)](https://ocslab.hksecurity.net/Datasets/car-hacking-dataset): in-vehicle CAN intrusion\n- [F2MD framework](https://github.com/josephkamel/F2MD): misbehavior-detection simulation on Veins/SUMO\n- [Eclipse SUMO](https://github.com/eclipse-sumo/sumo): traffic generation for new attack scenarios\n- [ACN-Data (Caltech Adaptive Charging Network)](https://ev.caltech.edu/dataset): session-level charging records\n\n**Open-source baselines**\n\n- [Mamba](https://github.com/state-spaces/mamba)\n- [S4](https://github.com/state-spaces/s4)\n- [PatchTST](https://github.com/yuqinie98/PatchTST)\n- [iTransformer](https://github.com/thuml/iTransformer)\n- [Time-Series-Library](https://github.com/thuml/Time-Series-Library)\n- [Chronos](https://github.com/amazon-science/chronos-forecasting)\n\n**Metrics:** F1 / AUROC per attack class; detection latency (ms); false-alarm rate per 1k messages; robust accuracy under adaptive attacker; CRPS for probabilistic forecasts\n\n| Variant | Temporal encoder | Spatial mixer | Trust head | Adversarial curriculum |\n|---|---|---|---|---|\n| Full model | ✓ | ✓ | ✓ | ✓ |\n| - trust head | ✓ | ✓ | ✗ | ✓ |\n| - adversarial curriculum | ✓ | ✓ | ✓ | ✗ |\n| - LLM spatial mixer | ✓ | ✗ | ✓ | ✓ |\n| SSM → Transformer encoder | ✗ | ✓ | ✓ | ✓ |\n\n## 7. Today's Top Crawled Papers & Lab Releases\n\n| # | Title | Authors & Lab/University | DOI / arXiv / Blog URL | Code | Why It Matters |\n|---|---|---|---|---|---|\n| 1 | Leveraging Lifelong Learning for Automated Vehicles with Biological Intelligence: Paradigm and Validation in Motion Fore | Zirui Li, Yunlong Lin, Haohan Yang et al. | [arXiv:2612.24736](https://arxiv.org/abs/2612.24736) | – | Uses multimodal transformer; touches smart & sustainable transportation (score 0.54). |\n| 2 | A convolutional neural network approach for short-term meteorological disaster warning in power systems using multimodal | Changlong Gao, Saipeng Zhang, Yufeng Tai et al. | [doi:10.1504/ijetp.2028.10082865](https://doi.org/10.1504/ijetp.2028.10082865) | – | Uses multimodal transformer; touches ev charging-load forecasting & grid resilience (score 0.50). |\n| 3 | Observation-Adaptive Spatiotemporal Positional Encoding: A State-Space Perspective | Tianyi Shi, Hangqun Cao, Yuhao Li et al. | [arXiv:2612.24951](https://arxiv.org/abs/2612.24951) | – | Uses state space model, transformer; touches smart & sustainable transportation (score 0.48). |\n| 4 | World Model Planning for Autonomous Mobile Energy Storage in Distribution Network Restoration | Taoyuan Yu, Kui Wang, Jian Zhong et al. | [arXiv:2612.25117](https://arxiv.org/abs/2612.25117) | – | Uses state space model, llm agent; touches ev charging-load forecasting & grid resilience (score 0.48). |\n| 5 | Highway electric vehicle charging load prediction considering dispatch feedback | Wen-Xiang Luo, Fang-Ming Deng, Ze-Wen Li et al. | [doi:10.1016/j.segan.2026.102670](https://www.semanticscholar.org/paper/d584d911b7030665d77987e41f9188f738c9beef) | – | Touches ev charging-load forecasting & grid resilience (score 0.48). |\n| 6 | LLM-guided causal discovery for electric vehicle charging decisions in urban mobility systems | Tong-Tong Shi, Mei-Ting Tu, K. Strunz et al. | [doi:10.1016/j.trc.2026.106186](https://www.semanticscholar.org/paper/b8188ad7ef95c5ef053f66f25a05bc9c3f92e5f2) | – | Uses large language model; touches ev charging-load forecasting & grid resilience (score 0.45). |\n| 7 | NVIDIA Nemotron 3.5 Decision Brings Fast, Accurate Decisions to AI Agents | Udi Karpas (NVIDIA) | [blog](https://developer.nvidia.com/blog/nvidia-nemotron-3-5-decision-brings-fast-accurate-decisions-to-ai-agents/) | – | From nvidia; uses llm agent; same-day lab release (score 0.44). |\n| 8 | AI use is accelerating. So is the gap between companies. |  (OpenAI) | [blog](https://openai.com/index/enterprise-ai-in-2027) | – | From openai; uses llm agent; same-day lab release (score 0.44). |\n| 9 | SEA: Stateful Execution Environment for Conversational Big Data Analytics | Rohit Kumar, Ajay Anil Kumar | [arXiv:2612.24641](https://arxiv.org/abs/2612.24641) | [GitHub](https://github.com/ajayanilkumar/SEA-Stateful-Execution-Environment-for-Conversational-Big-Data-Analytics) [HF](https://huggingface.co/datasets/ajay-anil-kumar/Globo-Mart) | Uses large language model, llm agent; code released (score 0.41). |\n| 10 | Confidence-Routed Cascades From Encoders to Large Language Models for Fast Detection of Unsafe and Jailbreak Prompts | Abdulazeez Mohammed, Narin Bilal, Buse Yaren Kazangirler et al. | [arXiv:2612.24715](https://arxiv.org/abs/2612.24715) | – | Uses large language model; touches v2x / cyber-physical security; threat model: prompt injection / jailbreak (score 0.39). |\n| 11 | Theta: A Foundation Model of Neural Networks | Boris Knyazev, Urban Lutz, Damian Falk et al. | [arXiv:2612.25075](https://arxiv.org/abs/2612.25075) | [GitHub](https://github.com/weightspacelabs/theta) [HF](https://huggingface.co/collections/weightspacelabs) | Uses foundation model, transformer; code released (score 0.39). |\n| 12 | Training for Track & Field: A Benchmark of Machine-Learning-Based Track Finders in High-Luminosity LHC Conditions | Benjamin Huth, Daniel Murnane | [arXiv:2612.25133](https://arxiv.org/abs/2612.25133) | [GitHub](https://github.com/OpenDataDetector/Track-And-Field-Public) | Uses graph neural network, transformer; code released (score 0.38). |\n\n## 8. Trend Radar\n\n- **Emerging keyphrases:** language, learning, agents, training, data, control, memory, network, accuracy, error, benchmark, systems\n- **Architectures today:** large language model (71), llm agent (22), multimodal transformer (19), transformer (16), reinforcement learning (15), state space model (7), foundation model (5), mixture of experts (5)\n- **Threat models today:** prompt injection / jailbreak (3), spoofing / sybil (1)\n- **Datasets mentioned:** INTERACTION (1), GloboMart (1), ColliderML (1), InferenceX (1)\n- **Cluster** (189 papers): language, learning, agents, training, data, control\n- **Stated limitations / future-work hooks:**\n  - *Observation-Adaptive Spatiotemporal Positional Encoding: A State-Space Perspecti*: \"A key limitation of using clock time is that the elapsed time does not necessarily reflect the magnitude of state changes in the physical system.\"\n  - *Observation-Adaptive Spatiotemporal Positional Encoding: A State-Space Perspecti*: \"To address this limitation, we introduce an intrinsic time coordinate whose increments depend on the magnitude of the system's own state changes.\"\n  - *Predicting Reward Hacking in RLVR Requires Accounting for Gradient Geometry*: \"Motivated by this limitation, we advocate for using information about the policy's gradient geometry to improve predictions.\"\n  - *More Agents, More Echo: Why LLM Multi-Agent Systems Overlook What Only One Agent*: \"We introduce a back-channel that makes holdings visible, so that each fact reaches the decision once: agents broadcast 8-byte fingerprints of their facts and relay only what some recipient lacks.\"\n- **Ranked cross-domain gaps:**\n  - state space model × V2X / cyber-physical security: score 5.539 (7 arch papers, 12 domain papers, 0 at the intersection)\n  - foundation model × V2X / cyber-physical security: score 5.539 (5 arch papers, 12 domain papers, 0 at the intersection)\n  - foundation model × EV charging-load forecasting & grid resilience: score 5.4 (5 arch papers, 9 domain papers, 0 at the intersection)\n  - state space model × Predictive energy & emissions modeling: score 5.02 (7 arch papers, 3 domain papers, 0 at the intersection)\n  - multimodal transformer × Predictive energy & emissions modeling: score 5.02 (19 arch papers, 3 domain papers, 0 at the intersection)\n\n## 9. Copy-Paste LaTeX Publication Outline\n\n```latex\n\\documentclass[journal]{IEEEtran}\n\\usepackage{amsmath,amssymb,booktabs,graphicx,algorithm,algpseudocode,hyperref}\n\\title{BEACONGUARD: Attack-Aware State-Space Forecasting with Language-Model Context for V2X Safety Messages under Prompt Injection}\n\\author{Author Names\\thanks{Affiliations.}}\n\\begin{document}\n\\maketitle\n\\begin{abstract}\nCooperative driving depends on beacons that any compromised on-board unit can falsify. Detectors trained on fixed attack catalogues miss coordinated or slowly drifting attacks, and they rarely run within the latency budget of a safety application. Recent state space model work is aimed at language and generic benchmarks, not at the basic safety message stream under attack. Today's crawl surfaced \"Observation-Adaptive Spatiotemporal Positional Encoding: A State-Space Perspective\", which shows the state space model family moving fast. Of the 201 new papers we screened, none pairs state space models with V2X security. We propose BEACONGUARD. It couples a selective state-space (Mamba-style) encoder, which scans long histories in linear time with input-dependent state transitions, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with prompt injection / jailbreak and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses VeReMi / VeReMi Extension and Car-Hacking Dataset (HCRL), compares against Mamba, S4 and PatchTST, and reports F1 / AUROC per attack class together with CRPS for probabilistic forecasts. If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\\end{abstract}\n\\begin{IEEEkeywords}\nstate space model, large language model, V2X security, prompt injection, robust forecasting, anomaly detection\n\\end{IEEEkeywords}\n\n\\section{Introduction}\n% Motivation: V2X / cyber-physical security; gap: state space model x V2X / cyber-physical security under attack.\n% Contributions (3 bullets): model, trust head + threat model, open benchmark protocol.\nRecent work \\cite{li2026leveraging,gao2028convolutional,shi2026observation,yu2026world,luo2027highway} ...\n\n\\section{Related Work}\n\\subsection{State Space Model for Forecasting}\n\\subsection{Attacks and Defenses in EV charging-load forecasting \\& grid resilience}\n\n\\section{Problem Formulation}\n\\begin{align}\n  G_t = (\\mathcal{V}, \\mathcal{E}_t, \\mathbf{A}_t)\\ \\text{dynamic graph of } N=|\\mathcal{V}| \\text{ nodes (stations / vehicles / sensors)} \\\\\n  \\mathbf{X}_{t-L+1:t} \\in \\mathbb{R}^{N \\times L \\times F}\\ \\text{observed history},\\ \\mathbf{Y}_{t+1:t+H} \\in \\mathbb{R}^{N \\times H}\\ \\text{targets} \\\\\n  \\tilde{\\mathbf{X}} = \\mathbf{X} + \\boldsymbol{\\delta},\\ \\|\\boldsymbol{\\delta}\\|_{p} \\le \\epsilon,\\ \\boldsymbol{\\delta} \\in \\Delta_{\\text{threat}}\\ \\text{(adversarial manipulation)} \\\\\n  f_\\theta = h_\\phi \\circ g_\\psi\\ \\text{with temporal encoder } g_\\psi \\text{ and graph mixer } h_\\phi;\\ s_\\omega(\\tilde{\\mathbf{X}}) \\in [0,1]^N\\ \\text{trust scores} \\\\\n  \\min_\\theta \\ \\mathbb{E}_{(\\mathbf{X},\\mathbf{Y})}\\Big[\\max_{\\boldsymbol{\\delta}\\in\\Delta}\\ \\ell\\big(f_\\theta(\\tilde{\\mathbf{X}} \\odot s_\\omega),\\mathbf{Y}\\big)\\Big] + \\lambda\\, \\mathcal{L}_{\\text{detect}}(s_\\omega) \\\\\n\\end{align}\n\n\\section{Method: BEACONGUARD}\n\\begin{algorithm}[t]\n\\caption{BEACONGUARD training loop}\n\\begin{algorithmic}[1]\n  \\State Ingest: windowed telemetry (basic safety message stream) + road/feeder graph snapshot G\\_t.\n  \\State Temporal encoder: selective state-space (Mamba-style) encoder per node (scans long histories in linear time with input-dependent state transitions).\n  \\State Spatial mixer: LLM-conditioned forecaster (conditions numeric forecasts on retrieved event descriptions).\n  \\State Trust head: residual-consistency scorer s\\_\\omega comparing each node with its graph neighbours and its own forecast residual.\n  \\State Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.\n  \\State Adversarial curriculum: inner maximisation over prompt injection / jailbreak, spoofing / sybil with budget \\epsilon ramp.\n  \\State Operator report: forecast, flagged nodes, and an attribution trace per alert.\n\\end{algorithmic}\n\\end{algorithm}\n\n\\section{Experimental Setup}\n% Datasets: VeReMi / VeReMi Extension; Car-Hacking Dataset (HCRL); F2MD framework; Eclipse SUMO; ACN-Data (Caltech Adaptive Charging Network)\n% Baselines: Mamba; S4; PatchTST; iTransformer; Time-Series-Library; Chronos\n% Metrics: F1 / AUROC per attack class; detection latency (ms); false-alarm rate per 1k messages; robust accuracy under adaptive attacker; CRPS for probabilistic forecasts\n\n\\begin{table}[t]\n\\centering\n\\caption{Closest prior work vs.\\ BEACONGUARD}\n\\begin{tabular}{p{2.6cm}p{2.6cm}p{2.6cm}}\n\\toprule\nPrior work & What it does & Our difference \\\\\n\\midrule\n    An Inline Control Architecture for Language Models in Intell (2026) & Vehicle-to-everything (V2X) systems increasingly incorporate large language models (LLMs)  & adds state space model, prompt injection / jailbreak, spoofing / sybil; joint SSM+LLM fore \\\\\n    Ensemble Learning Framework for Anomaly Detection in Autonom (2025) & The inherent limitations of individual AI models underscore the need for robust anomaly de & adds large language model, state space model, prompt injection / jailbreak; targets V2X /  \\\\\n    LLM and AI Agents for Autonomous Systems: A Survey of Applic (2026) & The rapid integration of Large Language Models (LLMs) into autonomous systems marks a sign & adds state space model, spoofing / sybil; joint SSM+LLM forecasting with an online trust h \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}\n\n\\section{Results}\n\\subsection{Clean Accuracy}\n\\subsection{Robustness Under Attack}\n\\subsection{Ablations}\n\n\\section{Discussion and Limitations}\n\\section{Conclusion}\n\\bibliographystyle{IEEEtran}\n\\bibliography{refs}\n\\end{document}\n```\n\n## 10. BibTeX\n\n```bibtex\n@misc{li2026leveraging,\n  title = {{Leveraging Lifelong Learning for Automated Vehicles with Biological Intelligence: Paradigm and Validation in Motion Forecasting}},\n  author = {Zirui Li and Yunlong Lin and Haohan Yang and Xiaocong Zhao and Lei Yang and Chen Lv},\n  year = {2026},\n  eprint = {2612.24736},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv cs.AI},\n  url = {https://arxiv.org/abs/2612.24736}\n}\n\n@article{gao2028convolutional,\n  title = {{A convolutional neural network approach for short-term meteorological disaster warning in power systems using multimodal weather and grid data}},\n  author = {Changlong Gao and Saipeng Zhang and Yufeng Tai and Junbo Liu and Jingyao Luan and Chunshen Wang and Yufeng Liu},\n  year = {2028},\n  journal = {International Journal of Energy Technology and Policy},\n  doi = {10.1504/ijetp.2028.10082865},\n  url = {https://doi.org/10.1504/ijetp.2028.10082865}\n}\n\n@misc{shi2026observation,\n  title = {{Observation-Adaptive Spatiotemporal Positional Encoding: A State-Space Perspective}},\n  author = {Tianyi Shi and Hangqun Cao and Yuhao Li and Pheng-Ann Heng and Weitao Du and Shengchao Liu},\n  year = {2026},\n  eprint = {2612.24951},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv cs.LG},\n  url = {https://arxiv.org/abs/2612.24951}\n}\n\n@misc{yu2026world,\n  title = {{World Model Planning for Autonomous Mobile Energy Storage in Distribution Network Restoration}},\n  author = {Taoyuan Yu and Kui Wang and Jian Zhong and Zongdian Li and Tao Yu and Chen Chen},\n  year = {2026},\n  eprint = {2612.25117},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv eess.SY},\n  url = {https://arxiv.org/abs/2612.25117}\n}\n\n@article{luo2027highway,\n  title = {{Highway electric vehicle charging load prediction considering dispatch feedback}},\n  author = {Wen-Xiang Luo and Fang-Ming Deng and Ze-Wen Li and Han Zeng and Bao-Quan Wei and Ming-Jian Cui},\n  year = {2027},\n  journal = {Sustainable Energy, Grids and Networks},\n  doi = {10.1016/j.segan.2026.102670},\n  url = {https://www.semanticscholar.org/paper/d584d911b7030665d77987e41f9188f738c9beef}\n}\n\n@article{shi2027guided,\n  title = {{LLM-guided causal discovery for electric vehicle charging decisions in urban mobility systems}},\n  author = {Tong-Tong Shi and Mei-Ting Tu and K. Strunz and X. Chu and D. Gruyer and Ye Li},\n  year = {2027},\n  journal = {Transportation Research Part C: Emerging Technologies},\n  doi = {10.1016/j.trc.2026.106186},\n  url = {https://www.semanticscholar.org/paper/b8188ad7ef95c5ef053f66f25a05bc9c3f92e5f2}\n}\n\n@misc{karpas2026nvidia,\n  title = {{NVIDIA Nemotron 3.5 Decision Brings Fast, Accurate Decisions to AI Agents}},\n  author = {Udi Karpas},\n  year = {2026},\n  howpublished = {NVIDIA blog},\n  url = {https://developer.nvidia.com/blog/nvidia-nemotron-3-5-decision-brings-fast-accurate-decisions-to-ai-agents/}\n}\n\n@misc{anon2026accelerating,\n  title = {{AI use is accelerating. So is the gap between companies.}},\n  author = {Anonymous},\n  year = {2026},\n  howpublished = {OpenAI blog},\n  url = {https://openai.com/index/enterprise-ai-in-2027}\n}\n\n@misc{kumar2026stateful,\n  title = {{SEA: Stateful Execution Environment for Conversational Big Data Analytics}},\n  author = {Rohit Kumar and Ajay Anil Kumar},\n  year = {2026},\n  eprint = {2612.24641},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv cs.AI},\n  url = {https://arxiv.org/abs/2612.24641}\n}\n\n@misc{mohammed2026confidence,\n  title = {{Confidence-Routed Cascades From Encoders to Large Language Models for Fast Detection of Unsafe and Jailbreak Prompts}},\n  author = {Abdulazeez Mohammed and Narin Bilal and Buse Yaren Kazangirler and Alimata Olabissi and Dini Zinatou and Ammar Mohammed},\n  year = {2026},\n  eprint = {2612.24715},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv cs.CR},\n  url = {https://arxiv.org/abs/2612.24715}\n}\n\n@misc{knyazev2026theta,\n  title = {{Theta: A Foundation Model of Neural Networks}},\n  author = {Boris Knyazev and Urban Lutz and Damian Falk and David Jin and Aron Asefaw and Léo Meynent and Moritz Grävinghoff and Tobias Ettling and Konstantinos Tzevelekakis and Rico Städeli and Damian Borth},\n  year = {2026},\n  eprint = {2612.25075},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv cs.LG},\n  url = {https://arxiv.org/abs/2612.25075}\n}\n\n@misc{huth2026training,\n  title = {{Training for Track \\& Field: A Benchmark of Machine-Learning-Based Track Finders in High-Luminosity LHC Conditions}},\n  author = {Benjamin Huth and Daniel Murnane},\n  year = {2026},\n  eprint = {2612.25133},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv hep-ex},\n  url = {https://arxiv.org/abs/2612.25133}\n}\n\n@misc{dewangan2026inline,\n  title = {{An Inline Control Architecture for Language Models in Intelligent Transportation Systems}},\n  author = {Narendra Kumar Dewangan and Mounira Msahli},\n  year = {2026},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2608.04065},\n  url = {https://arxiv.org/abs/2608.04065}\n}\n\n@article{nazat2025ensemble,\n  title = {{Ensemble Learning Framework for Anomaly Detection in Autonomous Driving Systems}},\n  author = {Sazid Nazat and Walaa M. Alayed and Lingxi Li and Mustafa Abdallah},\n  year = {2025},\n  journal = {Sensors},\n  doi = {10.3390/s25165105},\n  url = {https://doi.org/10.3390/s25165105}\n}\n\n@article{ferrag2026agents,\n  title = {{LLM and AI Agents for Autonomous Systems: A Survey of Applications, Datasets, and Security Challenges}},\n  author = {Mohamed Amine Ferrag and Abderrahmane Lakas and Norbert Tihanyi and Merouane Abdelkader Debbah},\n  year = {2026},\n  journal = {IEEE Open Journal of Intelligent Transportation Systems},\n  doi = {10.1109/ojits.2026.3665677},\n  url = {https://doi.org/10.1109/ojits.2026.3665677}\n}\n```\n\n---\nMachine-readable handoff: [`state/latest_plan.json`](https://raw.githubusercontent.com/faysalchowdhoury/scholar-radar/main/state/latest_plan.json). Figures/tables → `scholar-viz`; prose refinement → `scholar-humanize`.\n",
+ "latest_brief_md": "# Scholar Radar Daily Brief: 2026-12-16\n\n> 112 new works screened (openalex: 164, arxiv: 200, semantic_scholar: 100, crossref: 50, rss: 29). Profile: *ML for Smart & Sustainable Transportation and Grid-Interactive Cyber-Physical Systems*. Gap selected: **foundation model × EV charging-load forecasting & grid resilience** (gap score 5.495).\n\n## 1. Working Title & Target Venues\n\n**SAFEFLOW: Attack-Aware Foundation-Model Forecasting with Language-Model Context for EV Charging Load under Network Intrusions**\n\nTarget venues: IEEE Transactions on Smart Grid, IEEE T-ITS, Applied Energy, Nature Energy, IEEE S&P, ACM CCS\n\n## 2. Structured Abstract Draft\n\n- **Background.** Public charging demand is bursty, spatially coupled through the road network, and increasingly sets the peak on distribution feeders. Operators need multi-horizon forecasts that stay usable when telemetry is missing or manipulated.\n- **Gap.** Recent foundation model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Today's crawl surfaced \"Multimodal foundation models for energy policy: A critical review\" (Georgia Tech), which shows the foundation model family moving fast. Of the 112 new papers we screened, none pairs foundation models with EV charging load.\n- **Method.** We propose SAFEFLOW. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with intrusion and prompt injection / jailbreak perturbations drawn from an explicit threat model.\n- **Evaluation.** The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms).\n- **Contribution.** If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\n**Full paragraph:**\n\nPublic charging demand is bursty, spatially coupled through the road network, and increasingly sets the peak on distribution feeders. Operators need multi-horizon forecasts that stay usable when telemetry is missing or manipulated. Recent foundation model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Today's crawl surfaced \"Multimodal foundation models for energy policy: A critical review\" (Georgia Tech), which shows the foundation model family moving fast. Of the 112 new papers we screened, none pairs foundation models with EV charging load. We propose SAFEFLOW. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with intrusion and prompt injection / jailbreak perturbations drawn from an explicit threat model. The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\n*Keywords:* foundation model, large language model, EV charging load, intrusion, robust forecasting, anomaly detection\n\n## 3. Problem Statement & Notation\n\nGiven a dynamic graph $G_t$ and a possibly manipulated history $\\tilde{X}$, learn $f_\\theta$ that forecasts station-level charging demand over horizon $H$ while producing per-node trust scores $s_\\omega$, such that worst-case error under the threat set $\\Delta$ stays within a factor $(1+\\kappa)$ of clean error and detection latency stays below a safety budget $\\tau$.\n\n```latex\nG_t = (\\mathcal{V}, \\mathcal{E}_t, \\mathbf{A}_t)\\ \\text{dynamic graph of } N=|\\mathcal{V}| \\text{ nodes (stations / vehicles / sensors)}\n\\mathbf{X}_{t-L+1:t} \\in \\mathbb{R}^{N \\times L \\times F}\\ \\text{observed history},\\ \\mathbf{Y}_{t+1:t+H} \\in \\mathbb{R}^{N \\times H}\\ \\text{targets}\n\\tilde{\\mathbf{X}} = \\mathbf{X} + \\boldsymbol{\\delta},\\ \\|\\boldsymbol{\\delta}\\|_{p} \\le \\epsilon,\\ \\boldsymbol{\\delta} \\in \\Delta_{\\text{threat}}\\ \\text{(adversarial manipulation)}\nf_\\theta = h_\\phi \\circ g_\\psi\\ \\text{with temporal encoder } g_\\psi \\text{ and graph mixer } h_\\phi;\\ s_\\omega(\\tilde{\\mathbf{X}}) \\in [0,1]^N\\ \\text{trust scores}\n\\min_\\theta \\ \\mathbb{E}_{(\\mathbf{X},\\mathbf{Y})}\\Big[\\max_{\\boldsymbol{\\delta}\\in\\Delta}\\ \\ell\\big(f_\\theta(\\tilde{\\mathbf{X}} \\odot s_\\omega),\\mathbf{Y}\\big)\\Big] + \\lambda\\, \\mathcal{L}_{\\text{detect}}(s_\\omega)\n```\n\n## 4. Proposed System Architecture / Algorithm Pipeline\n\n1. Ingest: windowed telemetry (station-level charging demand) + road/feeder graph snapshot $G_t$.\n2. Temporal encoder: pretrained time-series foundation model with lightweight adapters per node (reuses a model pretrained on billions of time points and adapts it with a few thousand parameters).\n3. Spatial mixer: LLM-conditioned forecaster (conditions numeric forecasts on retrieved event descriptions).\n4. Trust head: residual-consistency scorer $s_\\omega$ comparing each node with its graph neighbours and its own forecast residual.\n5. Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.\n6. Adversarial curriculum: inner maximisation over intrusion, prompt injection / jailbreak with budget $\\epsilon$ ramp.\n7. Operator report: forecast, flagged nodes, and an attribution trace per alert.\n\n```text\ntelemetry + G_t ──► temporal encoder ──► spatial mixer ──► trust head ──► gated quantile forecast\n                          ▲                                   │\n                          └──── adversarial curriculum ◄──────┘ (inner max over threat set Δ)\n```\n\n## 5. Novelty Differentiation Table\n\nReverse-literature check (live, query: `foundation model large language model EV charging load intrusion robust forecasting anomaly detection`, 14 candidates). Minimum novelty distance: **0.946** → clear.\n\n| # | Closest Prior Work | What It Does | Stated Gap | Our Proposed Method | Novelty Distance |\n|---|---|---|---|---|---|\n| 1 | [An Anomaly-Aware, Q-Learning Framework for Real-Time Scheduling in Multi-Station EV Chargi](https://doi.org/10.3390/electronics15112494) (2026) | Electric vehicle (EV) charging networks face major operational challenges, including demand uncertainty, peak-load congestion, and anomalous charging behavior, particularly in multi-station environments | No stated limitation; method uses reinforcement learning | adds foundation model, large language model, prompt injection / jailbreak; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model | 0.946 |\n| 2 | [Review on smart grid load forecasting for smart energy management using machine learning a](https://doi.org/10.1016/j.egyr.2024.09.056) (2024) | This review offers an in-depth examination of Deep Learning (DL) and Machine Learning (ML) techniques for smart grid load forecasting, emphasizing language precision, methodological rigor, and the exploration of novel c… | The methodology section systematically compares these techniques against traditional forecasting methods using performance metrics such as MAPE, RMSE , and MSE , ensuring a comprehensive assessment of their accuracy and… | adds foundation model, large language model, intrusion; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model | 0.954 |\n| 3 | [Adaptive model poisoning detection in federated learning for EV charging networks: a block](https://doi.org/10.1186/s43067-026-00401-6) (2026) | The rapid expansion of electric vehicle charging infrastructure necessitates collaborative machine learning approaches to detect cyber threats across distributed networks while preserving operator privacy | No stated limitation; method uses federated learning | adds foundation model, large language model, prompt injection / jailbreak; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model | 0.963 |\n\n## 6. Datasets, Baselines, Metrics & Ablation Matrix\n\n**Open datasets / simulators**\n\n- [ACN-Data (Caltech Adaptive Charging Network)](https://ev.caltech.edu/dataset): session-level charging records\n- [UrbanEV (Shenzhen, 1,682 stations)](https://github.com/IntelligentSystemsLab/UrbanEV): city-scale occupancy/volume time series\n- [Open Power System Data - time series](https://data.open-power-system-data.org/time_series/): system load & renewables for grid coupling\n- [pandapower (feeder simulation)](https://github.com/e2nIEE/pandapower): distribution-grid impact studies\n- [VeReMi / VeReMi Extension](https://veremi-dataset.github.io/): V2X misbehavior (position/speed falsification, Sybil, DoS)\n\n**Open-source baselines**\n\n- [Chronos](https://github.com/amazon-science/chronos-forecasting)\n- [TimesFM](https://github.com/google-research/timesfm)\n- [Moirai (uni2ts)](https://github.com/SalesforceAIResearch/uni2ts)\n- [Time-Series-Library](https://github.com/thuml/Time-Series-Library)\n\n**Metrics:** MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons; CRPS for probabilistic forecasts; peak-hour error; feeder overload hours avoided (simulated); detection latency (ms)\n\n| Variant | Temporal encoder | Spatial mixer | Trust head | Adversarial curriculum |\n|---|---|---|---|---|\n| Full model | ✓ | ✓ | ✓ | ✓ |\n| - trust head | ✓ | ✓ | ✗ | ✓ |\n| - adversarial curriculum | ✓ | ✓ | ✓ | ✗ |\n| - LLM spatial mixer | ✓ | ✗ | ✓ | ✓ |\n| TSFM → Transformer encoder | ✗ | ✓ | ✓ | ✓ |\n\n## 7. Today's Top Crawled Papers & Lab Releases\n\n| # | Title | Authors & Lab/University | DOI / arXiv / Blog URL | Code | Why It Matters |\n|---|---|---|---|---|---|\n| 1 | Arc-Flow-Based Cost Propagation in Constraint Programming for Electric Vehicle Charging Scheduling | Daniel Yamín, Willem‐Jan van Hoeve (Carnegie Mellon University) | [doi:10.48550/arxiv.2612.22320](https://arxiv.org/abs/2612.22320) | – | From carnegie mellon university; touches ev charging-load forecasting & grid resilience (score 0.60). |\n| 2 | Med-SeNaTra: Content-Adaptive Grouping for Generalizable Medical Image Segmentation | Luca Drole, Emin Sadikhov, Ender Konukoğlu et al. (ETH Zurich) | [doi:10.48550/arxiv.2612.22310](https://arxiv.org/abs/2612.22310) | [GitHub](https://github.com/lucadrole/Med-SeNaTra) | From eth zurich; uses transformer; touches ev charging-load forecasting & grid resilience; code released (score 0.54). |\n| 3 | Playing the Long Game: Adversarial Self-Play for Multi-Turn Safety | Mickel Liu, Arman Serikuly Zharmagambetov, Liwei Jiang et al. (University of Washington) | [arXiv:2612.23707](https://arxiv.org/abs/2612.23707) | – | From university of washington; uses large language model, llm agent; touches v2x / cyber-physical security; threat model: prompt injection / jailbreak (score 0.53). |\n| 4 | Attention: Demystifying the Foundations of Transformers for Statisticians and Data Scientists | Edric Tam, Barbara Elizabeth Engelhardt (Stanford University) | [arXiv:2612.23450](https://arxiv.org/abs/2612.23450) | – | From stanford university; uses transformer; touches predictive energy & emissions modeling (score 0.49). |\n| 5 | Critical Overview of Electrical Power System Characteristics in Nigeria: Performance, Challenges and Modernisation Imper | P. Ogunboyo, E. S. Magi | [doi:10.4028/p-5ljesq](https://www.semanticscholar.org/paper/b6b768f7ad6d018179852dbf8f39fe5ba0a73401) | – | Touches ev charging-load forecasting & grid resilience (score 0.48). |\n| 6 | Collective Robot Learning through Shared Motor Experience | Zhekai Duan, Kevin Ziyang Xie, Xiangyu Wen et al. (NVIDIA) | [doi:10.48550/arxiv.2612.22644](https://arxiv.org/abs/2612.22644) | – | From nvidia; uses multimodal transformer, federated learning; touches smart & sustainable transportation (score 0.47). |\n| 7 | Risk-aware capacity planning and phase-change-material storage for maintaining reliability at low cost in fully renewabl | Yuanbei F. Fan, Muyan Jiang, Daniel J. Sambor et al. (Stanford University, UC Berkeley) | [doi:10.1017/etr.2026.10023](https://doi.org/10.1017/etr.2026.10023) | – | From stanford university, uc berkeley; touches predictive energy & emissions modeling (score 0.47). |\n| 8 | Knowing How Far Is Not Knowing Which Way: Robotics Progress Ranking Model for Test-Time Steering | WenQi WANG, Runze Li, Sergio Arnaud et al. (Google Research, Google DeepMind) | [arXiv:2612.23627](https://arxiv.org/abs/2612.23627) | – | From google research, google deepmind; uses large language model, multimodal transformer; touches smart & sustainable transportation (score 0.47). |\n| 9 | Thanks for Failing: Better Test-Time Search from Wrong Attempts | Zirui Wang, Shishir G. Patil, Han Zhang et al. (Meta FAIR, UC Berkeley) | [doi:10.48550/arxiv.2612.21487](https://arxiv.org/abs/2612.21487) | – | From meta fair, uc berkeley; uses large language model, reinforcement learning; touches smart & sustainable transportation (score 0.47). |\n| 10 | Multimodal foundation models for energy policy: A critical review | Md Meftahul Ferdaus, Md Rasel Sarkar, Tanmoy Dam et al. (Georgia Tech) | [doi:10.1016/j.rser.2026.117772](https://doi.org/10.1016/j.rser.2026.117772) | – | From georgia tech; uses foundation model, multimodal transformer (score 0.47). |\n| 11 | Meteorological data provenance in photovoltaic–battery energy storage electric vehicle charging station planning: Partic | Yosoon Choi, S. Bhakta | [doi:10.1016/j.engappai.2026.116961](https://www.semanticscholar.org/paper/09916db6cd34361b74b0ac692dc6d8e66675a546) | – | Touches ev charging-load forecasting & grid resilience (score 0.46). |\n| 12 | SEE-Attn: Simple, Effective, and Efficient Attention for MiniMax-H3 Video Generation | Yunfeng Wu, Liwei Xu, Jun Sun et al. (Carnegie Mellon University) | [doi:10.48550/arxiv.2612.22110](https://arxiv.org/abs/2612.22110) | – | From carnegie mellon university; uses transformer, diffusion model; touches ev charging-load forecasting & grid resilience (score 0.46). |\n\n## 8. Trend Radar\n\n- **Emerging keyphrases:** learning, data, training, agents, visual, video, language, policy, energy, system, accuracy, human\n- **Architectures today:** large language model (29), llm agent (18), multimodal transformer (13), transformer (9), reinforcement learning (9), foundation model (6), diffusion model (5), federated learning (2)\n- **Threat models today:** intrusion (3), prompt injection / jailbreak (1), privacy inference (1)\n- **Datasets mentioned:** EDA (1), Bench2Drive (1), ImPress (1)\n- **Cluster** (101 papers): learning, data, training, agents, visual, video\n- **Stated limitations / future-work hooks:**\n  - *Collective Robot Learning through Shared Motor Experience*: \"Deploying generalist vision-language-action (VLA) policies across diverse environments continually generates valuable robot data, from policy rollouts to newly collected demonstrations, yet this experience is largely was\"\n  - *Risk-aware capacity planning and phase-change-material storage for maintaining r*: \"Remote areas often depend on diesel fuel’s costly supply chains for electricity generation.\"\n  - *Thanks for Failing: Better Test-Time Search from Wrong Attempts*: \"On the four mathematics benchmarks, it also increases answer diversity, measured by the fraction of unique answers, by 5.9pp; on problems that all three methods fail to solve, this diversity advantage grows to 7.3pp.\"\n  - *PhysAgentGym: Physical-Law Verifiers for Training Small Code-Reasoning Agents*: \"However, in domains governed by closed-form physical laws, whether the laws themselves can serve as automatic verifiers remains unclear.\"\n- **Ranked cross-domain gaps:**\n  - foundation model × EV charging-load forecasting & grid resilience: score 5.495 (6 arch papers, 11 domain papers, 0 at the intersection)\n  - multimodal transformer × EV charging-load forecasting & grid resilience: score 5.495 (13 arch papers, 11 domain papers, 0 at the intersection)\n  - foundation model × Smart & sustainable transportation: score 5.4 (6 arch papers, 9 domain papers, 0 at the intersection)\n  - foundation model × V2X / cyber-physical security: score 5.235 (6 arch papers, 6 domain papers, 0 at the intersection)\n  - multimodal transformer × V2X / cyber-physical security: score 5.235 (13 arch papers, 6 domain papers, 0 at the intersection)\n\n## 9. Copy-Paste LaTeX Publication Outline\n\n```latex\n\\documentclass[journal]{IEEEtran}\n\\usepackage{amsmath,amssymb,booktabs,graphicx,algorithm,algpseudocode,hyperref}\n\\title{SAFEFLOW: Attack-Aware Foundation-Model Forecasting with Language-Model Context for EV Charging Load under Network Intrusions}\n\\author{Author Names\\thanks{Affiliations.}}\n\\begin{document}\n\\maketitle\n\\begin{abstract}\nPublic charging demand is bursty, spatially coupled through the road network, and increasingly sets the peak on distribution feeders. Operators need multi-horizon forecasts that stay usable when telemetry is missing or manipulated. Recent foundation model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Today's crawl surfaced \"Multimodal foundation models for energy policy: A critical review\" (Georgia Tech), which shows the foundation model family moving fast. Of the 112 new papers we screened, none pairs foundation models with EV charging load. We propose SAFEFLOW. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with intrusion and prompt injection / jailbreak perturbations drawn from an explicit threat model. The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.\n\\end{abstract}\n\\begin{IEEEkeywords}\nfoundation model, large language model, EV charging load, intrusion, robust forecasting, anomaly detection\n\\end{IEEEkeywords}\n\n\\section{Introduction}\n% Motivation: EV charging-load forecasting \\& grid resilience; gap: foundation model x EV charging-load forecasting \\& grid resilience under attack.\n% Contributions (3 bullets): model, trust head + threat model, open benchmark protocol.\nRecent work \\cite{yamn2026flow,drole2026senatra,liu2026playing,tam2026attention,ogunboyo2027critical} ...\n\n\\section{Related Work}\n\\subsection{Foundation Model for Forecasting}\n\\subsection{Attacks and Defenses in V2X / cyber-physical security}\n\n\\section{Problem Formulation}\n\\begin{align}\n  G_t = (\\mathcal{V}, \\mathcal{E}_t, \\mathbf{A}_t)\\ \\text{dynamic graph of } N=|\\mathcal{V}| \\text{ nodes (stations / vehicles / sensors)} \\\\\n  \\mathbf{X}_{t-L+1:t} \\in \\mathbb{R}^{N \\times L \\times F}\\ \\text{observed history},\\ \\mathbf{Y}_{t+1:t+H} \\in \\mathbb{R}^{N \\times H}\\ \\text{targets} \\\\\n  \\tilde{\\mathbf{X}} = \\mathbf{X} + \\boldsymbol{\\delta},\\ \\|\\boldsymbol{\\delta}\\|_{p} \\le \\epsilon,\\ \\boldsymbol{\\delta} \\in \\Delta_{\\text{threat}}\\ \\text{(adversarial manipulation)} \\\\\n  f_\\theta = h_\\phi \\circ g_\\psi\\ \\text{with temporal encoder } g_\\psi \\text{ and graph mixer } h_\\phi;\\ s_\\omega(\\tilde{\\mathbf{X}}) \\in [0,1]^N\\ \\text{trust scores} \\\\\n  \\min_\\theta \\ \\mathbb{E}_{(\\mathbf{X},\\mathbf{Y})}\\Big[\\max_{\\boldsymbol{\\delta}\\in\\Delta}\\ \\ell\\big(f_\\theta(\\tilde{\\mathbf{X}} \\odot s_\\omega),\\mathbf{Y}\\big)\\Big] + \\lambda\\, \\mathcal{L}_{\\text{detect}}(s_\\omega) \\\\\n\\end{align}\n\n\\section{Method: SAFEFLOW}\n\\begin{algorithm}[t]\n\\caption{SAFEFLOW training loop}\n\\begin{algorithmic}[1]\n  \\State Ingest: windowed telemetry (station-level charging demand) + road/feeder graph snapshot G\\_t.\n  \\State Temporal encoder: pretrained time-series foundation model with lightweight adapters per node (reuses a model pretrained on billions of time points and adapts it with a few thousand parameters).\n  \\State Spatial mixer: LLM-conditioned forecaster (conditions numeric forecasts on retrieved event descriptions).\n  \\State Trust head: residual-consistency scorer s\\_\\omega comparing each node with its graph neighbours and its own forecast residual.\n  \\State Gated forecast: down-weight low-trust inputs; output multi-horizon quantiles.\n  \\State Adversarial curriculum: inner maximisation over intrusion, prompt injection / jailbreak with budget \\epsilon ramp.\n  \\State Operator report: forecast, flagged nodes, and an attribution trace per alert.\n\\end{algorithmic}\n\\end{algorithm}\n\n\\section{Experimental Setup}\n% Datasets: ACN-Data (Caltech Adaptive Charging Network); UrbanEV (Shenzhen, 1,682 stations); Open Power System Data - time series; pandapower (feeder simulation); VeReMi / VeReMi Extension\n% Baselines: Chronos; TimesFM; Moirai (uni2ts); Time-Series-Library\n% Metrics: MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons; CRPS for probabilistic forecasts; peak-hour error; feeder overload hours avoided (simulated); detection latency (ms)\n\n\\begin{table}[t]\n\\centering\n\\caption{Closest prior work vs.\\ SAFEFLOW}\n\\begin{tabular}{p{2.6cm}p{2.6cm}p{2.6cm}}\n\\toprule\nPrior work & What it does & Our difference \\\\\n\\midrule\n    An Anomaly-Aware, Q-Learning Framework for Real-Time Schedul (2026) & Electric vehicle (EV) charging networks face major operational challenges, including deman & adds foundation model, large language model, prompt injection / jailbreak; joint TSFM+LLM  \\\\\n    Review on smart grid load forecasting for smart energy manag (2024) & This review offers an in-depth examination of Deep Learning (DL) and Machine Learning (ML) & adds foundation model, large language model, intrusion; joint TSFM+LLM forecasting with an \\\\\n    Adaptive model poisoning detection in federated learning for (2026) & The rapid expansion of electric vehicle charging infrastructure necessitates collaborative & adds foundation model, large language model, prompt injection / jailbreak; joint TSFM+LLM  \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}\n\n\\section{Results}\n\\subsection{Clean Accuracy}\n\\subsection{Robustness Under Attack}\n\\subsection{Ablations}\n\n\\section{Discussion and Limitations}\n\\section{Conclusion}\n\\bibliographystyle{IEEEtran}\n\\bibliography{refs}\n\\end{document}\n```\n\n## 10. BibTeX\n\n```bibtex\n@misc{yamn2026flow,\n  title = {{Arc-Flow-Based Cost Propagation in Constraint Programming for Electric Vehicle Charging Scheduling}},\n  author = {Daniel Yamín and Willem‐Jan van Hoeve},\n  year = {2026},\n  eprint = {2612.22320},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.22320},\n  url = {https://arxiv.org/abs/2612.22320}\n}\n\n@misc{drole2026senatra,\n  title = {{Med-SeNaTra: Content-Adaptive Grouping for Generalizable Medical Image Segmentation}},\n  author = {Luca Drole and Emin Sadikhov and Ender Konukoğlu and Ertunç Erdil},\n  year = {2026},\n  eprint = {2612.22310},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.22310},\n  url = {https://arxiv.org/abs/2612.22310}\n}\n\n@misc{liu2026playing,\n  title = {{Playing the Long Game: Adversarial Self-Play for Multi-Turn Safety}},\n  author = {Mickel Liu and Arman Serikuly Zharmagambetov and Liwei Jiang and Jacqueline He and Luke Zettlemoyer and Natasha Jaques},\n  year = {2026},\n  eprint = {2612.23707},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  url = {https://arxiv.org/abs/2612.23707}\n}\n\n@misc{tam2026attention,\n  title = {{Attention: Demystifying the Foundations of Transformers for Statisticians and Data Scientists}},\n  author = {Edric Tam and Barbara Elizabeth Engelhardt},\n  year = {2026},\n  eprint = {2612.23450},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  url = {https://arxiv.org/abs/2612.23450}\n}\n\n@article{ogunboyo2027critical,\n  title = {{Critical Overview of Electrical Power System Characteristics in Nigeria: Performance, Challenges and Modernisation Imperatives}},\n  author = {P. Ogunboyo and E. S. Magi},\n  year = {2027},\n  journal = {Advanced Engineering Forum},\n  doi = {10.4028/p-5ljesq},\n  url = {https://www.semanticscholar.org/paper/b6b768f7ad6d018179852dbf8f39fe5ba0a73401}\n}\n\n@misc{duan2026collective,\n  title = {{Collective Robot Learning through Shared Motor Experience}},\n  author = {Zhekai Duan and Kevin Ziyang Xie and Xiangyu Wen and Shikai Geng and Ziyue Xu and Ramana Rao Kompella and Gaowen Liu and Chris Xiaoxuan Lu},\n  year = {2026},\n  eprint = {2612.22644},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.22644},\n  url = {https://arxiv.org/abs/2612.22644}\n}\n\n@article{fan2026risk,\n  title = {{Risk-aware capacity planning and phase-change-material storage for maintaining reliability at low cost in fully renewable islanded microgrids}},\n  author = {Yuanbei F. Fan and Muyan Jiang and Daniel J. Sambor and Andreas Mühlbauer and Jill G. Ferguson and Spencer Dutton and Mark Z. Jacobson},\n  year = {2026},\n  journal = {Cambridge Prisms Energy Transitions},\n  doi = {10.1017/etr.2026.10023},\n  url = {https://doi.org/10.1017/etr.2026.10023}\n}\n\n@misc{wang2026knowing,\n  title = {{Knowing How Far Is Not Knowing Which Way: Robotics Progress Ranking Model for Test-Time Steering}},\n  author = {WenQi WANG and Runze Li and Sergio Arnaud and Yuwen Tan and Yunhan Zhao and Yilin Wang and Franziska Meier and Yuchi Liu and Kate Saenko and Boqing Gong},\n  year = {2026},\n  eprint = {2612.23627},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  url = {https://arxiv.org/abs/2612.23627}\n}\n\n@misc{wang2026thanks,\n  title = {{Thanks for Failing: Better Test-Time Search from Wrong Attempts}},\n  author = {Zirui Wang and Shishir G. Patil and Han Zhang and Wen Ye and Shixing Yu and Yichuan Wang and Qiuyang Mang and Tianyi Jin and Junwei Yu and Jiaxin Ge and Qi Qi and Vishrav Chaudhary and others},\n  year = {2026},\n  eprint = {2612.21487},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.21487},\n  url = {https://arxiv.org/abs/2612.21487}\n}\n\n@article{ferdaus2026multimodal,\n  title = {{Multimodal foundation models for energy policy: A critical review}},\n  author = {Md Meftahul Ferdaus and Md Rasel Sarkar and Tanmoy Dam and Moslem Uddin and Sreenatha Gopalarao Anavatti},\n  year = {2026},\n  journal = {Renewable and Sustainable Energy Reviews},\n  doi = {10.1016/j.rser.2026.117772},\n  url = {https://doi.org/10.1016/j.rser.2026.117772}\n}\n\n@article{choi2027meteorological,\n  title = {{Meteorological data provenance in photovoltaic–battery energy storage electric vehicle charging station planning: Particle swarm optimized deep learning and techno-economic assessment}},\n  author = {Yosoon Choi and S. Bhakta},\n  year = {2027},\n  journal = {Engineering applications of artificial intelligence},\n  doi = {10.1016/j.engappai.2026.116961},\n  url = {https://www.semanticscholar.org/paper/09916db6cd34361b74b0ac692dc6d8e66675a546}\n}\n\n@misc{wu2026attn,\n  title = {{SEE-Attn: Simple, Effective, and Efficient Attention for MiniMax-H3 Video Generation}},\n  author = {Yunfeng Wu and Liwei Xu and Jun Sun and Liang Dong and Jinxi Li and Zijun Huang and Junyu Yu and Jing Wang and Wangli Lan and Songhua Liu},\n  year = {2026},\n  eprint = {2612.22110},\n  archivePrefix = {arXiv},\n  howpublished = {arXiv},\n  doi = {10.48550/arxiv.2612.22110},\n  url = {https://arxiv.org/abs/2612.22110}\n}\n\n@article{hossen2026anomaly,\n  title = {{An Anomaly-Aware, Q-Learning Framework for Real-Time Scheduling in Multi-Station EV Charging Networks}},\n  author = {Md Sabbir Hossen and Gobbi Ramasamy and Ngu Eng Eng and Marran Al Qwaid},\n  year = {2026},\n  journal = {Electronics},\n  doi = {10.3390/electronics15112494},\n  url = {https://doi.org/10.3390/electronics15112494}\n}\n\n@article{biswal2024review,\n  title = {{Review on smart grid load forecasting for smart energy management using machine learning and deep learning techniques}},\n  author = {Biswajit Biswal and Subhasish Deb and Subir Datta and Taha Selim Ustun and Ümit Cali},\n  year = {2024},\n  journal = {Energy Reports},\n  doi = {10.1016/j.egyr.2024.09.056},\n  url = {https://doi.org/10.1016/j.egyr.2024.09.056}\n}\n\n@article{rahmati2026adaptive,\n  title = {{Adaptive model poisoning detection in federated learning for EV charging networks: a blockchain-anchored explainable AI approach}},\n  author = {Milad Rahmati and Nasrin Rahmati},\n  year = {2026},\n  journal = {Journal of Electrical Systems and Information Technology},\n  doi = {10.1186/s43067-026-00401-6},\n  url = {https://doi.org/10.1186/s43067-026-00401-6}\n}\n```\n\n---\nMachine-readable handoff: [`state/latest_plan.json`](https://raw.githubusercontent.com/faysalchowdhoury/scholar-radar/main/state/latest_plan.json). Figures/tables → `scholar-viz`; prose refinement → `scholar-humanize`.\n",
  "latest_plan": {
   "date": "2026-12-16",
-  "title": "BEACONGUARD: Attack-Aware State-Space Forecasting with Language-Model Context for V2X Safety Messages under Prompt Injection",
+  "title": "SAFEFLOW: Attack-Aware Foundation-Model Forecasting with Language-Model Context for EV Charging Load under Network Intrusions",
   "venues": [
-   "IEEE S&P",
-   "ACM CCS",
-   "NDSS",
+   "IEEE Transactions on Smart Grid",
    "IEEE T-ITS",
-   "IEEE Transactions on Smart Grid"
+   "Applied Energy",
+   "Nature Energy",
+   "IEEE S&P",
+   "ACM CCS"
   ],
-  "abstract": "Cooperative driving depends on beacons that any compromised on-board unit can falsify. Detectors trained on fixed attack catalogues miss coordinated or slowly drifting attacks, and they rarely run within the latency budget of a safety application. Recent state space model work is aimed at language and generic benchmarks, not at the basic safety message stream under attack. Today's crawl surfaced \"Observation-Adaptive Spatiotemporal Positional Encoding: A State-Space Perspective\", which shows the state space model family moving fast. Of the 201 new papers we screened, none pairs state space models with V2X security. We propose BEACONGUARD. It couples a selective state-space (Mamba-style) encoder, which scans long histories in linear time with input-dependent state transitions, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with prompt injection / jailbreak and spoofing / sybil perturbations drawn from an explicit threat model. The protocol uses VeReMi / VeReMi Extension and Car-Hacking Dataset (HCRL), compares against Mamba, S4 and PatchTST, and reports F1 / AUROC per attack class together with CRPS for probabilistic forecasts. If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.",
+  "abstract": "Public charging demand is bursty, spatially coupled through the road network, and increasingly sets the peak on distribution feeders. Operators need multi-horizon forecasts that stay usable when telemetry is missing or manipulated. Recent foundation model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Today's crawl surfaced \"Multimodal foundation models for energy policy: A critical review\" (Georgia Tech), which shows the foundation model family moving fast. Of the 112 new papers we screened, none pairs foundation models with EV charging load. We propose SAFEFLOW. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with intrusion and prompt injection / jailbreak perturbations drawn from an explicit threat model. The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.",
   "keywords": [
-   "state space model",
+   "foundation model",
    "large language model",
-   "V2X security",
-   "prompt injection",
+   "EV charging load",
+   "intrusion",
    "robust forecasting",
    "anomaly detection"
   ],
   "novelty": {
    "mode": "live",
-   "query": "state space model large language model V2X security prompt injection robust forecasting anomaly detection",
+   "query": "foundation model large language model EV charging load intrusion robust forecasting anomaly detection",
    "candidates_considered": 14,
    "closest": [
     {
-     "title": "An Inline Control Architecture for Language Models in Intelligent Transportation Systems",
+     "title": "An Anomaly-Aware, Q-Learning Framework for Real-Time Scheduling in Multi-Station EV Charging Networks",
      "year": "2026",
-     "url": "https://arxiv.org/abs/2608.04065",
+     "url": "https://doi.org/10.3390/electronics15112494",
      "authors": [
-      "Narendra Kumar Dewangan",
-      "Mounira Msahli"
+      "Md Sabbir Hossen",
+      "Gobbi Ramasamy",
+      "Ngu Eng Eng",
+      "Marran Al Qwaid"
      ],
-     "doi": "10.48550/arxiv.2608.04065",
-     "venue": "arXiv",
-     "what_it_does": "Vehicle-to-everything (V2X) systems increasingly incorporate large language models (LLMs) for semantic tasks such as message summarization, operator assistance, and decision support at roadside units and edge nodes",
-     "gap": "No stated limitation; method uses large language model",
-     "our_difference": "adds state space model, prompt injection / jailbreak, spoofing / sybil; joint SSM+LLM forecasting with an online trust head trained against an explicit threat model",
-     "similarity": 0.029,
-     "novelty_distance": 0.971
+     "doi": "10.3390/electronics15112494",
+     "venue": "Electronics",
+     "what_it_does": "Electric vehicle (EV) charging networks face major operational challenges, including demand uncertainty, peak-load congestion, and anomalous charging behavior, particularly in multi-station environments",
+     "gap": "No stated limitation; method uses reinforcement learning",
+     "our_difference": "adds foundation model, large language model, prompt injection / jailbreak; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model",
+     "similarity": 0.054,
+     "novelty_distance": 0.946
     },
     {
-     "title": "Ensemble Learning Framework for Anomaly Detection in Autonomous Driving Systems",
-     "year": "2025",
-     "url": "https://doi.org/10.3390/s25165105",
+     "title": "Review on smart grid load forecasting for smart energy management using machine learning and deep learning techniques",
+     "year": "2024",
+     "url": "https://doi.org/10.1016/j.egyr.2024.09.056",
      "authors": [
-      "Sazid Nazat",
-      "Walaa M. Alayed",
-      "Lingxi Li",
-      "Mustafa Abdallah"
+      "Biswajit Biswal",
+      "Subhasish Deb",
+      "Subir Datta",
+      "Taha Selim Ustun",
+      "Ümit Cali"
      ],
-     "doi": "10.3390/s25165105",
-     "venue": "Sensors",
-     "what_it_does": "The inherent limitations of individual AI models underscore the need for robust anomaly detection techniques for securing autonomous driving systems",
-     "gap": "The inherent limitations of individual AI models underscore the need for robust anomaly detection techniques for securing autonomous driving systems.",
-     "our_difference": "adds large language model, state space model, prompt injection / jailbreak; targets V2X / cyber-physical security; joint SSM+LLM forecasting with an online trust head trained against an explicit threat model",
-     "similarity": 0.028,
-     "novelty_distance": 0.972
+     "doi": "10.1016/j.egyr.2024.09.056",
+     "venue": "Energy Reports",
+     "what_it_does": "This review offers an in-depth examination of Deep Learning (DL) and Machine Learning (ML) techniques for smart grid load forecasting, emphasizing language precision, methodological rigor, and the exploration of novel c…",
+     "gap": "The methodology section systematically compares these techniques against traditional forecasting methods using performance metrics such as MAPE, RMSE , and MSE , ensuring a comprehensive assessment of their accuracy and…",
+     "our_difference": "adds foundation model, large language model, intrusion; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model",
+     "similarity": 0.046,
+     "novelty_distance": 0.954
     },
     {
-     "title": "LLM and AI Agents for Autonomous Systems: A Survey of Applications, Datasets, and Security Challenges",
+     "title": "Adaptive model poisoning detection in federated learning for EV charging networks: a blockchain-anchored explainable AI approach",
      "year": "2026",
-     "url": "https://doi.org/10.1109/ojits.2026.3665677",
+     "url": "https://doi.org/10.1186/s43067-026-00401-6",
      "authors": [
-      "Mohamed Amine Ferrag",
-      "Abderrahmane Lakas",
-      "Norbert Tihanyi",
-      "Merouane Abdelkader Debbah"
+      "Milad Rahmati",
+      "Nasrin Rahmati"
      ],
-     "doi": "10.1109/ojits.2026.3665677",
-     "venue": "IEEE Open Journal of Intelligent Transportation Systems",
-     "what_it_does": "The rapid integration of Large Language Models (LLMs) into autonomous systems marks a significant transition from modular, rule-based approaches to reasoning-driven, agent-based, and multimodal intelligence",
-     "gap": "No stated limitation; method uses large language model, llm agent, multimodal transformer",
-     "our_difference": "adds state space model, spoofing / sybil; joint SSM+LLM forecasting with an online trust head trained against an explicit threat model",
-     "similarity": 0.025,
-     "novelty_distance": 0.975
+     "doi": "10.1186/s43067-026-00401-6",
+     "venue": "Journal of Electrical Systems and Information Technology",
+     "what_it_does": "The rapid expansion of electric vehicle charging infrastructure necessitates collaborative machine learning approaches to detect cyber threats across distributed networks while preserving operator privacy",
+     "gap": "No stated limitation; method uses federated learning",
+     "our_difference": "adds foundation model, large language model, prompt injection / jailbreak; joint TSFM+LLM forecasting with an online trust head trained against an explicit threat model",
+     "similarity": 0.037,
+     "novelty_distance": 0.963
     }
    ],
-   "min_novelty_distance": 0.971,
+   "min_novelty_distance": 0.946,
    "verdict": "clear"
   }
  },
  "ideas": [
+  {
+   "date": "2026-12-16",
+   "title": "SAFEFLOW: Attack-Aware Foundation-Model Forecasting with Language-Model Context for EV Charging Load under Network Intrusions",
+   "venues": [
+    "IEEE Transactions on Smart Grid",
+    "IEEE T-ITS",
+    "Applied Energy",
+    "Nature Energy",
+    "IEEE S&P",
+    "ACM CCS"
+   ],
+   "abstract": "Public charging demand is bursty, spatially coupled through the road network, and increasingly sets the peak on distribution feeders. Operators need multi-horizon forecasts that stay usable when telemetry is missing or manipulated. Recent foundation model work is aimed at language and generic benchmarks, not at the station-level charging demand under attack. Today's crawl surfaced \"Multimodal foundation models for energy policy: A critical review\" (Georgia Tech), which shows the foundation model family moving fast. Of the 112 new papers we screened, none pairs foundation models with EV charging load. We propose SAFEFLOW. It couples a pretrained time-series foundation model with lightweight adapters, which reuses a model pretrained on billions of time points and adapts it with a few thousand parameters, with an LLM-conditioned forecaster that conditions numeric forecasts on retrieved event descriptions. A residual-consistency head flags nodes whose readings stop agreeing with their graph neighbours, so the forecaster can down-weight them online. Training mixes clean data with intrusion and prompt injection / jailbreak perturbations drawn from an explicit threat model. The protocol uses ACN-Data (Caltech Adaptive Charging Network) and UrbanEV (Shenzhen, 1,682 stations), compares against Chronos, TimesFM and Moirai (uni2ts), and reports MAE / RMSE / MAPE at 15-min, 1-h, 24-h horizons together with detection latency (ms). If the hypothesis holds, operators get one model that forecasts and screens its own inputs. Short version: fewer silent failures. Code, attack scripts and splits will be public.",
+   "keywords": [
+    "foundation model",
+    "large language model",
+    "EV charging load",
+    "intrusion",
+    "robust forecasting",
+    "anomaly detection"
+   ],
+   "architecture": "foundation model",
+   "domain": "EV charging-load forecasting & grid resilience",
+   "gap_score": 5.495,
+   "min_novelty_distance": 0.946,
+   "novelty_verdict": "clear",
+   "top_papers": [
+    {
+     "id": "doi:10.48550/arxiv.2612.22320",
+     "title": "Arc-Flow-Based Cost Propagation in Constraint Programming for Electric Vehicle Charging Scheduling",
+     "url": "https://arxiv.org/abs/2612.22320",
+     "labs": [
+      "Carnegie Mellon University"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.687,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.781,
+      "composite": 0.604
+     }
+    },
+    {
+     "id": "doi:10.48550/arxiv.2612.22310",
+     "title": "Med-SeNaTra: Content-Adaptive Grouping for Generalizable Medical Image Segmentation",
+     "url": "https://arxiv.org/abs/2612.22310",
+     "labs": [
+      "ETH Zurich"
+     ],
+     "code_links": [
+      "https://github.com/lucadrole/Med-SeNaTra"
+     ],
+     "scores": {
+      "novelty": 0.975,
+      "momentum": 0.6,
+      "reproducibility": 0.6,
+      "alignment": 0.222,
+      "composite": 0.543
+     }
+    },
+    {
+     "id": "arxiv:2612.23707",
+     "title": "Playing the Long Game: Adversarial Self-Play for Multi-Turn Safety",
+     "url": "https://arxiv.org/abs/2612.23707",
+     "labs": [
+      "University of Washington"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.992,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.407,
+      "composite": 0.531
+     }
+    },
+    {
+     "id": "arxiv:2612.23450",
+     "title": "Attention: Demystifying the Foundations of Transformers for Statisticians and Data Scientists",
+     "url": "https://arxiv.org/abs/2612.23450",
+     "labs": [
+      "Stanford University"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.966,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.322,
+      "composite": 0.49
+     }
+    },
+    {
+     "id": "doi:10.4028/p-5ljesq",
+     "title": "Critical Overview of Electrical Power System Characteristics in Nigeria: Performance, Challenges and Modernisation Imperatives",
+     "url": "https://www.semanticscholar.org/paper/b6b768f7ad6d018179852dbf8f39fe5ba0a73401",
+     "labs": [],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.727,
+      "momentum": 0.0,
+      "reproducibility": 0,
+      "alignment": 0.737,
+      "composite": 0.477
+     }
+    },
+    {
+     "id": "doi:10.48550/arxiv.2612.22644",
+     "title": "Collective Robot Learning through Shared Motor Experience",
+     "url": "https://arxiv.org/abs/2612.22644",
+     "labs": [
+      "NVIDIA"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.941,
+      "momentum": 0.8,
+      "reproducibility": 0,
+      "alignment": 0.2,
+      "composite": 0.475
+     }
+    },
+    {
+     "id": "doi:10.1017/etr.2026.10023",
+     "title": "Risk-aware capacity planning and phase-change-material storage for maintaining reliability at low cost in fully renewable islanded microgrids",
+     "url": "https://doi.org/10.1017/etr.2026.10023",
+     "labs": [
+      "Stanford University",
+      "UC Berkeley"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.735,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.425,
+      "composite": 0.474
+     }
+    },
+    {
+     "id": "arxiv:2612.23627",
+     "title": "Knowing How Far Is Not Knowing Which Way: Robotics Progress Ranking Model for Test-Time Steering",
+     "url": "https://arxiv.org/abs/2612.23627",
+     "labs": [
+      "Google Research",
+      "Google DeepMind"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.969,
+      "momentum": 0.8,
+      "reproducibility": 0,
+      "alignment": 0.176,
+      "composite": 0.473
+     }
+    },
+    {
+     "id": "doi:10.48550/arxiv.2612.21487",
+     "title": "Thanks for Failing: Better Test-Time Search from Wrong Attempts",
+     "url": "https://arxiv.org/abs/2612.21487",
+     "labs": [
+      "Meta FAIR",
+      "UC Berkeley"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.938,
+      "momentum": 0.8,
+      "reproducibility": 0,
+      "alignment": 0.178,
+      "composite": 0.466
+     }
+    },
+    {
+     "id": "doi:10.1016/j.rser.2026.117772",
+     "title": "Multimodal foundation models for energy policy: A critical review",
+     "url": "https://doi.org/10.1016/j.rser.2026.117772",
+     "labs": [
+      "Georgia Tech"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.953,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.266,
+      "composite": 0.465
+     }
+    },
+    {
+     "id": "doi:10.1016/j.engappai.2026.116961",
+     "title": "Meteorological data provenance in photovoltaic–battery energy storage electric vehicle charging station planning: Particle swarm optimized deep learning and techno-economic assessment",
+     "url": "https://www.semanticscholar.org/paper/09916db6cd34361b74b0ac692dc6d8e66675a546",
+     "labs": [],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.75,
+      "momentum": 0.0,
+      "reproducibility": 0,
+      "alignment": 0.689,
+      "composite": 0.463
+     }
+    },
+    {
+     "id": "doi:10.48550/arxiv.2612.22110",
+     "title": "SEE-Attn: Simple, Effective, and Efficient Attention for MiniMax-H3 Video Generation",
+     "url": "https://arxiv.org/abs/2612.22110",
+     "labs": [
+      "Carnegie Mellon University"
+     ],
+     "code_links": [],
+     "scores": {
+      "novelty": 0.956,
+      "momentum": 0.6,
+      "reproducibility": 0,
+      "alignment": 0.252,
+      "composite": 0.46
+     }
+    }
+   ]
+  },
   {
    "date": "2026-12-16",
    "title": "BEACONGUARD: Attack-Aware State-Space Forecasting with Language-Model Context for V2X Safety Messages under Prompt Injection",
@@ -4029,6 +4252,211 @@
   }
  ],
  "papers": [
+  {
+   "id": "doi:10.48550/arxiv.2612.22110",
+   "title": "SEE-Attn: Simple, Effective, and Efficient Attention for MiniMax-H3 Video Generation",
+   "url": "https://arxiv.org/abs/2612.22110",
+   "labs": [
+    "Carnegie Mellon University"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.956,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.252,
+    "composite": 0.46
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "doi:10.1016/j.engappai.2026.116961",
+   "title": "Meteorological data provenance in photovoltaic–battery energy storage electric vehicle charging station planning: Particle swarm optimized deep learning and techno-economic assessment",
+   "url": "https://www.semanticscholar.org/paper/09916db6cd34361b74b0ac692dc6d8e66675a546",
+   "labs": [],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.75,
+    "momentum": 0.0,
+    "reproducibility": 0,
+    "alignment": 0.689,
+    "composite": 0.463
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "doi:10.1016/j.rser.2026.117772",
+   "title": "Multimodal foundation models for energy policy: A critical review",
+   "url": "https://doi.org/10.1016/j.rser.2026.117772",
+   "labs": [
+    "Georgia Tech"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.953,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.266,
+    "composite": 0.465
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "doi:10.48550/arxiv.2612.21487",
+   "title": "Thanks for Failing: Better Test-Time Search from Wrong Attempts",
+   "url": "https://arxiv.org/abs/2612.21487",
+   "labs": [
+    "Meta FAIR",
+    "UC Berkeley"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.938,
+    "momentum": 0.8,
+    "reproducibility": 0,
+    "alignment": 0.178,
+    "composite": 0.466
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "arxiv:2612.23627",
+   "title": "Knowing How Far Is Not Knowing Which Way: Robotics Progress Ranking Model for Test-Time Steering",
+   "url": "https://arxiv.org/abs/2612.23627",
+   "labs": [
+    "Google Research",
+    "Google DeepMind"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.969,
+    "momentum": 0.8,
+    "reproducibility": 0,
+    "alignment": 0.176,
+    "composite": 0.473
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "doi:10.1017/etr.2026.10023",
+   "title": "Risk-aware capacity planning and phase-change-material storage for maintaining reliability at low cost in fully renewable islanded microgrids",
+   "url": "https://doi.org/10.1017/etr.2026.10023",
+   "labs": [
+    "Stanford University",
+    "UC Berkeley"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.735,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.425,
+    "composite": 0.474
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "doi:10.48550/arxiv.2612.22644",
+   "title": "Collective Robot Learning through Shared Motor Experience",
+   "url": "https://arxiv.org/abs/2612.22644",
+   "labs": [
+    "NVIDIA"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.941,
+    "momentum": 0.8,
+    "reproducibility": 0,
+    "alignment": 0.2,
+    "composite": 0.475
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "doi:10.4028/p-5ljesq",
+   "title": "Critical Overview of Electrical Power System Characteristics in Nigeria: Performance, Challenges and Modernisation Imperatives",
+   "url": "https://www.semanticscholar.org/paper/b6b768f7ad6d018179852dbf8f39fe5ba0a73401",
+   "labs": [],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.727,
+    "momentum": 0.0,
+    "reproducibility": 0,
+    "alignment": 0.737,
+    "composite": 0.477
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "arxiv:2612.23450",
+   "title": "Attention: Demystifying the Foundations of Transformers for Statisticians and Data Scientists",
+   "url": "https://arxiv.org/abs/2612.23450",
+   "labs": [
+    "Stanford University"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.966,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.322,
+    "composite": 0.49
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "arxiv:2612.23707",
+   "title": "Playing the Long Game: Adversarial Self-Play for Multi-Turn Safety",
+   "url": "https://arxiv.org/abs/2612.23707",
+   "labs": [
+    "University of Washington"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.992,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.407,
+    "composite": 0.531
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "doi:10.48550/arxiv.2612.22310",
+   "title": "Med-SeNaTra: Content-Adaptive Grouping for Generalizable Medical Image Segmentation",
+   "url": "https://arxiv.org/abs/2612.22310",
+   "labs": [
+    "ETH Zurich"
+   ],
+   "code_links": [
+    "https://github.com/lucadrole/Med-SeNaTra"
+   ],
+   "scores": {
+    "novelty": 0.975,
+    "momentum": 0.6,
+    "reproducibility": 0.6,
+    "alignment": 0.222,
+    "composite": 0.543
+   },
+   "date": "2026-12-16"
+  },
+  {
+   "id": "doi:10.48550/arxiv.2612.22320",
+   "title": "Arc-Flow-Based Cost Propagation in Constraint Programming for Electric Vehicle Charging Scheduling",
+   "url": "https://arxiv.org/abs/2612.22320",
+   "labs": [
+    "Carnegie Mellon University"
+   ],
+   "code_links": [],
+   "scores": {
+    "novelty": 0.687,
+    "momentum": 0.6,
+    "reproducibility": 0,
+    "alignment": 0.781,
+    "composite": 0.604
+   },
+   "date": "2026-12-16"
+  },
   {
    "id": "arxiv:2612.25133",
    "title": "Training for Track & Field: A Benchmark of Machine-Learning-Based Track Finders in High-Luminosity LHC Conditions",
@@ -8418,6 +8846,46 @@
    "new_papers": 201,
    "crawled": 404,
    "seconds": 5.75,
+   "novelty_mode": "live",
+   "llm_used": false,
+   "emailed": true,
+   "email_error": null,
+   "analysis_backend": "numpy"
+  },
+  {
+   "timestamp": "2026-12-16T21:13:06+00:00",
+   "date": "2026-12-16",
+   "source": "auto",
+   "sources": {
+    "openalex": {
+     "count": 164,
+     "error": null,
+     "seconds": 0.99
+    },
+    "arxiv": {
+     "count": 200,
+     "error": null,
+     "seconds": 4.21
+    },
+    "semantic_scholar": {
+     "count": 100,
+     "error": null,
+     "seconds": 1.06
+    },
+    "crossref": {
+     "count": 50,
+     "error": null,
+     "seconds": 1.47
+    },
+    "rss": {
+     "count": 29,
+     "error": null,
+     "seconds": 2.62
+    }
+   },
+   "new_papers": 112,
+   "crawled": 514,
+   "seconds": 4.97,
    "novelty_mode": "live",
    "llm_used": false,
    "emailed": true,
